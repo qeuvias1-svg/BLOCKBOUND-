@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BlockBound - 3D Voxel Sandbox</title>
+  <!-- Tailwind CSS for clean HUD and overlays -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #87CEEB;
+      font-family: 'Inter', sans-serif;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .pixel-font {
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    /* Classic center crosshair */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 20px;
+      height: 20px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 20;
+    }
+    #crosshair::before,
+    #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 0 2px rgba(0, 0, 0, 0.8);
+    }
+    #crosshair::before {
+      top: 9px;
+      left: 0;
+      width: 20px;
+      height: 2px;
+    }
+    #crosshair::after {
+      top: 0;
+      left: 9px;
+      width: 2px;
+      height: 20px;
+    }
+
+    /* Hotbar slot styling */
+    .hotbar-slot {
+      transition: transform 0.1s ease, border-color 0.1s ease;
+      image-rendering: pixelated;
+    }
+    .hotbar-slot.active {
+      border-color: #fde047;
+      transform: scale(1.1);
+      box-shadow: 0 0 12px rgba(253, 224, 71, 0.6);
+      z-index: 2;
+    }
+
+    /* Subtle glass overlay for pause/start */
+    .overlay-backdrop {
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.55) 0%, rgba(15, 23, 42, 0.82) 100%);
+      backdrop-filter: blur(4px);
+    }
+
+    .play-btn {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      border: 3px solid #14532d;
+      box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 6px 0 #14532d, 0 12px 24px rgba(0, 0, 0, 0.4);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .play-btn:hover {
+      filter: brightness(1.08);
+    }
+    .play-btn:active {
+      transform: translateY(4px);
+      box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.25), 0 2px 0 #14532d, 0 6px 12px rgba(0, 0, 0, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <!-- WebGL Canvas Container -->
+  <canvas id="game-canvas" tabindex="0"></canvas>
+
+  <!-- Center Crosshair -->
+  <div id="crosshair" class="hidden"></div>
+
+  <!-- Top-left minimal HUD info -->
+  <div id="hud-info" class="hidden fixed top-4 left-4 z-20 bg-slate-900/60 backdrop-blur-sm text-white px-3 py-2 rounded-lg border border-white/15 text-xs leading-relaxed pointer-events-none">
+    <div class="font-bold text-amber-300 tracking-wide">BLOCKBOUND</div>
+    <div id="coords">X: 0  Y: 0  Z: 0</div>
+    <div id="biome-label" class="text-emerald-200">Biome: Plains</div>
+    <div id="block-count" class="text-slate-300">Blocks: 0</div>
+  </div>
+
+  <!-- Bottom Hotbar HUD -->
+  <div id="hotbar-container" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 pointer-events-none">
+    <div id="selected-label" class="bg-slate-900/75 text-amber-200 px-3 py-1 rounded-md text-xs font-semibold tracking-wide border border-white/15">
+      Grass
+    </div>
+    <div id="hotbar" class="flex items-center gap-1.5 bg-slate-900/75 p-2 rounded-xl border-2 border-slate-700/80 shadow-2xl pointer-events-auto">
+      <!-- Populated dynamically via JS -->
+    </div>
+  </div>
+
+  <!-- Simple inventory panel -->
+  <div id="inventory-panel" class="hidden fixed inset-0 z-25 flex items-center justify-center bg-slate-950/60 p-4">
+    <div class="w-full max-w-md rounded-xl border-2 border-slate-600 bg-slate-900 p-5 text-white shadow-2xl">
+      <h2 class="pixel-font mb-4 text-center text-sm text-amber-300">INVENTORY</h2>
+      <div id="inventory-items" class="grid grid-cols-2 gap-2 text-sm"></div>
+      <p class="mt-4 text-center text-xs text-slate-400">Press I or ESC to close</p>
+    </div>
+  </div>
+
+  <!-- Start / Pause Overlay -->
+  <div id="overlay" class="overlay-backdrop fixed inset-0 z-30 flex items-center justify-center p-4">
+    <div class="max-w-lg w-full bg-slate-900/85 border-2 border-slate-700 rounded-2xl p-6 sm:p-8 text-center text-white shadow-2xl">
+      <h1 class="pixel-font text-2xl sm:text-3xl text-emerald-400 drop-shadow-md mb-2">
+        BLOCKBOUND
+      </h1>
+      <p class="text-slate-300 text-sm mb-6">
+        3D Voxel Sandbox • 1024 × 1024 Biome World
+      </p>
+
+      <button id="play-button" class="play-btn pixel-font text-sm sm:text-base text-white px-8 py-4 rounded-xl cursor-pointer mb-6">
+        CLICK TO PLAY
+      </button>
+
+      <div class="grid grid-cols-2 gap-2.5 text-left text-xs sm:text-sm bg-slate-950/60 border border-slate-800 rounded-xl p-4 text-slate-200">
+        <div><span class="text-amber-300 font-bold">Arrow Keys</span> — Move</div>
+        <div><span class="text-amber-300 font-bold">ENTER</span> — Place block / hit mob</div>
+        <div><span class="text-amber-300 font-bold">1</span> — Break block</div>
+        <div><span class="text-amber-300 font-bold">2 / 5</span> — Camera up / down</div>
+        <div><span class="text-amber-300 font-bold">4 / 6</span> — Camera left / right</div>
+        <div><span class="text-amber-300 font-bold">0</span> — Jump (auto step-up enabled)</div>
+        <div><span class="text-amber-300 font-bold">7 / 8</span> — Hotbar left / right</div>
+        <div><span class="text-amber-300 font-bold">I</span> — Open inventory</div>
+        <div class="col-span-2 text-center text-emerald-200 pt-1">Animals: chickens, pigs, cows, sheep and rabbits</div>
+        <div class="col-span-2 text-center pt-1 border-t border-slate-800/80">
+          <span class="text-amber-300 font-bold">ESC</span> — Pause
+        </div>
+      </div>
+
+      <p id="status-msg" class="text-xs text-slate-400 mt-4">
+        Ready to explore!
+      </p>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * BlockBound - Single-File 3D Voxel Sandbox
+     * Built with Three.js r128 + Procedural Canvas Textures
+     */
+
+    // --- 1. CONSTANTS & BLOCK DEFINITIONS ---
+    const WORLD_SIZE = 1024; // 1024x1024 world, generated in nearby chunks
+    const CHUNK_SIZE = 16;
+    const LOAD_RADIUS = 1; // 3x3 chunks around the player (48x48 active area)
+    const HALF_WORLD = WORLD_SIZE / 2;
+    const WATER_LEVEL = 2;
+    const PLAYER_HEIGHT = 1.7;
+    const PLAYER_RADIUS = 0.32;
+    const EYE_HEIGHT = 1.5;
+    const GRAVITY = 24.0;
+    const JUMP_SPEED = 8.8;
+    const MOVE_SPEED = 6.0;
+    const MAX_REACH = 7.0;
+
+    // Block IDs
+    const BLOCK = {
+      AIR: 0,
+      GRASS: 1,
+      DIRT: 2,
+      STONE: 3,
+      WOOD: 4,
+      LEAVES: 5,
+      SAND: 6,
+      WATER: 7,
+      COBBLESTONE: 8,
+      SNOW: 9
+    };
+
+    // Hotbar selectable blocks (keys 1-7)
+    const HOTBAR_BLOCKS = [
+      { id: BLOCK.GRASS, name: 'Grass' },
+      { id: BLOCK.DIRT, name: 'Dirt' },
+      { id: BLOCK.STONE, name: 'Stone' },
+      { id: BLOCK.WOOD, name: 'Wood' },
+      { id: BLOCK.LEAVES, name: 'Leaves' },
+      { id: BLOCK.SAND, name: 'Sand' },
+      { id: BLOCK.COBBLESTONE, name: 'Cobblestone' }
+    ];
+
+    // --- 2. PROCEDURAL PIXEL-ART TEXTURE GENERATOR ---
+    function createPixelCanvas(drawFn) {
+      const size = 16;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      drawFn(ctx, size);
+      return canvas;
+    }
+
+    function canvasToTexture(canvas) {
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      return tex;
+    }
+
+    // Deterministic pseudo-random helper for consistent pixel noise
+    function hash2(x, y, seed = 1) {
+      const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
+      return n - Math.floor(n);
+    }
+
+    function buildBlockTextures() {
+      const canvases = {};
+
+      // Dirt
+      canvases.dirt = createPixelCanvas((ctx, s) => {
+        for (let y = 0; y < s; y++) {
+          for (let x = 0; x < s; x++) {
+            const r = hash2(x, y, 1);
+            ctx.fillStyle = r < 0.25 ? '#6b472a' : r < 0.6 ? '#7f5534' : r < 0.85 ? '#8f623d' : '#5e3d24';
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      });
+
+      // Grass Top
+      canvases.grassTop = createPixelCanvas((ctx, s) => {
+        for (let y = 0; y < s; y++) {
+          for (let x = 0; x < s; x++) {
+            const r = hash2(x, y, 2);
+            ctx.fillStyle = r < 0.25 ? '#4d8b31' : r < 0.6 ? '#5fa33d' : r < 0.88 ? '#6db847' : '#3f7628';
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      });
+
+      // Grass Side
+      canvases.grassSide = createPixelCanvas((ctx, s) => {
+        ctx.drawImage(canvases.dirt, 0, 0);
+        for (let x = 0; x < s; x++) {
+          const drop = 2 + Math.floor(hash2(x, 0, 3) * 3);
+          for (let y = 0; y < drop; y++) {
+            const r = hash2(x, y, 4);
+            ctx.fillStyle = r < 0.3 ? '#4d8b31' : r < 0.7 ? '#5fa33d' : '#6db847';
+            ctx.fillRect(x, y, 1, 1);
+          }
+          // Subtle shadow right under the grass lip
+          ctx.fillStyle = 'rgba(0,0,0,0.18)';
+          ctx.fillRect(x, drop, 1, 1);
+        }
+      });
+
+      // Stone
+      canvases.stone = createPixelCanvas((ctx, s) => {
+        for (let y = 0; y < s; y++) {
+          for (let x = 0; x < s; x++) {
+            const r = hash2(x, y, 5);
+            ctx.fillStyle = r < 0.2 ? '#6f7378' : r < 0.55 ? '#84888d' : r < 0.85 ? '#969aa0' : '#5f6368';
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      });
+
+      // Cobblestone
+      canvases.cobblestone = createPixelCanvas((ctx, s) => {
+        ctx.fillStyle = '#4e5257';
+        ctx.fillRect(0, 0, s, s);
+        const stones = [
+          [1, 1, 6, 4, '#8d9298'], [8, 1, 7, 5, '#7e8389'],
+          [1, 6, 4, 4, '#797e84'], [6, 7, 5, 4, '#959aa0'],
+          [12, 7, 3, 4, '#81868c'], [1, 11, 7, 4, '#898e94'],
+          [9, 12, 6, 3, '#7c8187']
+        ];
+        stones.forEach(([x, y, w, h, color]) => {
+          ctx.fillStyle = color;
+          ctx.fillRect(x, y, w, h);
+          ctx.fillStyle = 'rgba(255,255,255,0.15)';
+          ctx.fillRect(x, y, w, 1);
+          ctx.fillStyle = 'rgba(0,0,0,0.2)';
+          ctx.fillRect(x, y + h - 1, w, 1);
+        });
+      });
+
+      // Wood Side (bark)
+      canvases.woodSide = createPixelCanvas((ctx, s) => {
+        for (let y = 0; y < s; y++) {
+          for (let x = 0; x < s; x++) {
+            const stripe = Math.floor(x / 2) % 2 === 0;
+            const r = hash2(x, y, 6);
+            if (stripe) {
+              ctx.fillStyle = r < 0.4 ? '#5a3c22' : '#6c492b';
+            } else {
+              ctx.fillStyle = r < 0.4 ? '#4a311c' : '#5e3f24';
+            }
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      });
+
+      // Wood Top (rings)
+      canvases.woodTop = createPixelCanvas((ctx, s) => {
+        ctx.fillStyle = '#5a3c22';
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = '#b48a5b';
+        ctx.fillRect(1, 1, 14, 14);
+        ctx.fillStyle = '#9c7348';
+        ctx.fillRect(3, 3, 10, 10);
+        ctx.fillStyle = '#b48a5b';
+        ctx.fillRect(5, 5, 6, 6);
+        ctx.fillStyle = '#8b633c';
+        ctx.fillRect(7, 7, 2, 2);
+      });
+
+      // Leaves
+      canvases.leaves = createPixelCanvas((ctx, s) => {
+        for (let y = 0; y < s; y++) {
+          for (let x = 0; x < s; x++) {
+            const r = hash2(x, y, 7);
+            if (r < 0.12) {
+              ctx.fillStyle = '#1e4a1c';
+            } else if (r < 0.45) {
+              ctx.fillStyle = '#2d6e29';
+            } else if (r < 0.8) {
+              ctx.fillStyle = '#3b8c34';
+            } else {
+              ctx.fillStyle = '#4ea643';
+            }
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      });
+
+      // Sand
+      canvases.sand = createPixelCanvas((ctx, s) => {
+        for (let y = 0; y < s; y++) {
+          for (let x = 0; x < s; x++) {
+            const r = hash2(x, y, 8);
+            ctx.fillStyle = r < 0.25 ? '#d4c385' : r < 0.65 ? '#e2d296' : r < 0.9 ? '#ede0ab' : '#c9b77a';
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      });
+
+      // Snow / ice-like surface for cold biomes
+      canvases.snow = createPixelCanvas((ctx, s) => {
+        for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+          const r = hash2(x, y, 18);
+          ctx.fillStyle = r < 0.25 ? '#dcebf2' : r < 0.7 ? '#f4fbff' : '#c9dce8';
+          ctx.fillRect(x, y, 1, 1);
+        }
+      });
+
+      // Water
+      canvases.water = createPixelCanvas((ctx, s) => {
+        for (let y = 0; y < s; y++) {
+          for (let x = 0; x < s; x++) {
+            const wave = Math.sin((x + y * 0.6) * 0.8);
+            ctx.fillStyle = wave > 0.35 ? '#4ca6e8' : wave < -0.35 ? '#2678b8' : '#358fd1';
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      });
+
+      // Icon URLs for the hotbar UI
+      const icons = {
+        [BLOCK.GRASS]: canvases.grassSide.toDataURL(),
+        [BLOCK.DIRT]: canvases.dirt.toDataURL(),
+        [BLOCK.STONE]: canvases.stone.toDataURL(),
+        [BLOCK.WOOD]: canvases.woodSide.toDataURL(),
+        [BLOCK.LEAVES]: canvases.leaves.toDataURL(),
+        [BLOCK.SAND]: canvases.sand.toDataURL(),
+        [BLOCK.COBBLESTONE]: canvases.cobblestone.toDataURL(),
+        [BLOCK.SNOW]: canvases.snow.toDataURL()
+      };
+
+      // Three.js materials per block type
+      const makeMat = (canvas, extra = {}) =>
+        new THREE.MeshLambertMaterial({ map: canvasToTexture(canvas), ...extra });
+
+      const grassTopMat = makeMat(canvases.grassTop);
+      const grassSideMat = makeMat(canvases.grassSide);
+      const dirtMat = makeMat(canvases.dirt);
+      const woodTopMat = makeMat(canvases.woodTop);
+      const woodSideMat = makeMat(canvases.woodSide);
+
+      const materials = {
+        [BLOCK.GRASS]: [grassSideMat, grassSideMat, grassTopMat, dirtMat, grassSideMat, grassSideMat],
+        [BLOCK.DIRT]: dirtMat,
+        [BLOCK.STONE]: makeMat(canvases.stone),
+        [BLOCK.COBBLESTONE]: makeMat(canvases.cobblestone),
+        [BLOCK.WOOD]: [woodSideMat, woodSideMat, woodTopMat, woodTopMat, woodSideMat, woodSideMat],
+        [BLOCK.LEAVES]: makeMat(canvases.leaves),
+        [BLOCK.SAND]: makeMat(canvases.sand),
+        [BLOCK.SNOW]: makeMat(canvases.snow),
+        [BLOCK.WATER]: makeMat(canvases.water, {
+          transparent: true,
+          opacity: 0.72
+        })
+      };
+
+      return { materials, icons };
+    }
+
+    // --- 3. SCENE, CAMERA, RENDERER, LIGHTING ---
+    const canvasEl = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb); // Crisp sky blue
+    scene.fog = new THREE.Fog(0x87ceeb, 18, 38);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 42);
+    scene.add(camera);
+
+    // Ambient + directional sunlight
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+    scene.add(ambientLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff5e0, 0.75);
+    sunLight.position.set(25, 45, 20);
+    scene.add(sunLight);
+
+    const { materials: blockMaterials, icons: blockIcons } = buildBlockTextures();
+    const sharedBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+    // Subtle wireframe highlight cube for targeted block
+    const highlightGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01));
+    const highlightMat = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.75 });
+    const highlightMesh = new THREE.LineSegments(highlightGeo, highlightMat);
+    highlightMesh.visible = false;
+    scene.add(highlightMesh);
+
+    // --- 4. VOXEL WORLD DATA & MANAGEMENT ---
+    const voxelMap = new Map(); // "x,y,z" -> blockId
+    const meshMap = new Map();  // "x,y,z" -> THREE.Mesh
+    const interactableMeshes = []; // Array of meshes for raycasting
+
+    const keyOf = (x, y, z) => `${x},${y},${z}`;
+
+    function getVoxel(x, y, z) {
+      return voxelMap.get(keyOf(x, y, z)) || BLOCK.AIR;
+    }
+
+    function isSolid(x, y, z) {
+      const b = getVoxel(x, y, z);
+      return b !== BLOCK.AIR && b !== BLOCK.WATER;
+    }
+
+    function addBlockMesh(x, y, z, type) {
+      const k = keyOf(x, y, z);
+      if (meshMap.has(k)) {
+        removeBlockMesh(x, y, z);
+      }
+      const mesh = new THREE.Mesh(sharedBoxGeo, blockMaterials[type]);
+      mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
+      mesh.userData = { x, y, z, type };
+      scene.add(mesh);
+      meshMap.set(k, mesh);
+      if (type !== BLOCK.WATER) {
+        interactableMeshes.push(mesh);
+      }
+    }
+
+    function removeBlockMesh(x, y, z) {
+      const k = keyOf(x, y, z);
+      const mesh = meshMap.get(k);
+      if (!mesh) return;
+      scene.remove(mesh);
+      meshMap.delete(k);
+      const idx = interactableMeshes.indexOf(mesh);
+      if (idx !== -1) interactableMeshes.splice(idx, 1);
+    }
+
+    function setVoxel(x, y, z, type) {
+      const k = keyOf(x, y, z);
+      if (type === BLOCK.AIR) {
+        voxelMap.delete(k);
+        removeBlockMesh(x, y, z);
+      } else {
+        voxelMap.set(k, type);
+        addBlockMesh(x, y, z, type);
+      }
+      updateHudBlockCount();
+    }
+
+    // Broad deterministic biome regions, blended by low-frequency noise.
+    // Biomes: plains, forest, desert, snowy taiga, and mountains.
+    function getBiome(x, z) {
+      const broad = Math.sin(x * 0.009 + Math.sin(z * 0.006) * 1.8) * 0.55 +
+                    Math.cos(z * 0.008 - Math.sin(x * 0.005) * 1.5) * 0.45;
+      const detail = (hash2(Math.floor(x / 48), Math.floor(z / 48), 73) - 0.5) * 0.22;
+      const v = broad + detail;
+      if (v > 0.48) return 'desert';
+      if (v > 0.16) return 'plains';
+      if (v > -0.18) return 'forest';
+      if (v > -0.48) return 'taiga';
+      return 'mountains';
+    }
+
+    function terrainHeight(x, z) {
+      const biome = getBiome(x, z);
+      const base = Math.sin(x * 0.16) * Math.cos(z * 0.16) * 2.2 +
+                   Math.sin((x + z) * 0.09) * 1.7 +
+                   Math.cos((x - z) * 0.23) * 0.7;
+      const mountainRidge = Math.abs(Math.sin(x * 0.035) * Math.cos(z * 0.041));
+      if (biome === 'mountains') return Math.floor(6 + base * 1.5 + mountainRidge * 9);
+      if (biome === 'desert') return Math.floor(3 + base * 0.45);
+      if (biome === 'taiga') return Math.floor(4 + base * 0.75);
+      return Math.floor(4 + base * (biome === 'forest' ? 0.9 : 0.65));
+    }
+
+    function placeTree(tx, ty, tz) {
+      const trunkHeight = 4 + Math.floor(hash2(tx, tz, 99) * 2);
+      // Trunk
+      for (let y = 0; y < trunkHeight; y++) {
+        setVoxel(tx, ty + y, tz, BLOCK.WOOD);
+      }
+      // Leaves crown
+      for (let lx = -2; lx <= 2; lx++) {
+        for (let lz = -2; lz <= 2; lz++) {
+          for (let ly = trunkHeight - 2; ly <= trunkHeight + 1; ly++) {
+            const dist = Math.abs(lx) + Math.abs(lz);
+            if (ly === trunkHeight + 1 && dist > 2) continue;
+            if (ly === trunkHeight && Math.abs(lx) === 2 && Math.abs(lz) === 2) continue;
+            if (lx === 0 && lz === 0 && ly < trunkHeight) continue;
+            const wx = tx + lx;
+            const wy = ty + ly;
+            const wz = tz + lz;
+            if (getVoxel(wx, wy, wz) === BLOCK.AIR) {
+              setVoxel(wx, wy, wz, BLOCK.LEAVES);
+            }
+          }
+        }
+      }
+    }
+
+    // Chunked world: only a small neighborhood is meshed at any moment.
+    const loadedChunks = new Set();
+    const chunkKey = (cx, cz) => `${cx},${cz}`;
+    const floorDiv = (n, d) => Math.floor(n / d);
+
+    function generateChunk(cx, cz) {
+      const ck = chunkKey(cx, cz);
+      if (loadedChunks.has(ck)) return;
+      loadedChunks.add(ck);
+      const minX = cx * CHUNK_SIZE, minZ = cz * CHUNK_SIZE;
+      const maxX = minX + CHUNK_SIZE, maxZ = minZ + CHUNK_SIZE;
+      const neighbors = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+
+      // Generate deterministic terrain data for this chunk.
+      for (let x = minX; x < maxX; x++) {
+        for (let z = minZ; z < maxZ; z++) {
+          if (x < -HALF_WORLD || x >= HALF_WORLD || z < -HALF_WORLD || z >= HALF_WORLD) continue;
+          const h = Math.max(0, terrainHeight(x, z));
+          for (let y = -1; y <= h; y++) {
+            let type = BLOCK.STONE;
+            const biome = getBiome(x, z);
+            const surface = h <= WATER_LEVEL || biome === 'desert' ? BLOCK.SAND : biome === 'taiga' || biome === 'mountains' ? BLOCK.SNOW : BLOCK.GRASS;
+            if (y === h) type = surface;
+            else if (y >= h - 2) type = h <= WATER_LEVEL || biome === 'desert' ? BLOCK.SAND : BLOCK.DIRT;
+            voxelMap.set(keyOf(x,y,z), type);
+          }
+          for (let y = h + 1; y <= WATER_LEVEL; y++) voxelMap.set(keyOf(x,y,z), BLOCK.WATER);
+        }
+      }
+
+      // Sparse deterministic trees; keep the initial spawn clearing intact.
+      for (let x = minX + 2; x < maxX - 2; x++) {
+        for (let z = minZ + 2; z < maxZ - 2; z++) {
+          const h = Math.max(0, terrainHeight(x,z));
+          const biome = getBiome(x,z);
+          const chance = biome === 'forest' ? 0.955 : biome === 'taiga' ? 0.965 : biome === 'plains' ? 0.992 : 1.01;
+          if (h > WATER_LEVEL && hash2(x,z,42) > chance && (Math.abs(x) > 4 || Math.abs(z) > 4)) {
+            placeTree(x, h + 1, z);
+          }
+        }
+      }
+
+      // Mesh only exposed blocks in this chunk.
+      for (let x = minX; x < maxX; x++) for (let z = minZ; z < maxZ; z++) {
+        for (let y = -1; y <= 12; y++) {
+          const type = getVoxel(x,y,z);
+          if (!type || meshMap.has(keyOf(x,y,z))) continue;
+          let exposed = false;
+          for (const [dx,dy,dz] of neighbors) {
+            const nb = getVoxel(x+dx,y+dy,z+dz);
+            if (nb === BLOCK.AIR || (type !== BLOCK.WATER && nb === BLOCK.WATER)) { exposed = true; break; }
+          }
+          if (exposed) addBlockMesh(x,y,z,type);
+        }
+      }
+      updateHudBlockCount();
+    }
+
+    function unloadDistantChunks(centerCX, centerCZ) {
+      for (const ck of Array.from(loadedChunks)) {
+        const [cx,cz] = ck.split(',').map(Number);
+        if (Math.abs(cx-centerCX) <= LOAD_RADIUS && Math.abs(cz-centerCZ) <= LOAD_RADIUS) continue;
+        // Remove only render meshes; voxel data remains cached for revisits and edits.
+        for (const [k, mesh] of Array.from(meshMap.entries())) {
+          const [x,,z] = k.split(',').map(Number);
+          if (floorDiv(x,CHUNK_SIZE) === cx && floorDiv(z,CHUNK_SIZE) === cz) removeBlockMesh(x, Number(k.split(',')[1]), z);
+        }
+        loadedChunks.delete(ck);
+      }
+    }
+
+    let lastChunkCX = Infinity, lastChunkCZ = Infinity;
+    function updateChunks(force=false) {
+      const cx = floorDiv(Math.floor(player.pos.x), CHUNK_SIZE);
+      const cz = floorDiv(Math.floor(player.pos.z), CHUNK_SIZE);
+      if (!force && cx === lastChunkCX && cz === lastChunkCZ) return;
+      lastChunkCX = cx; lastChunkCZ = cz;
+      for (let dx=-LOAD_RADIUS; dx<=LOAD_RADIUS; dx++)
+        for (let dz=-LOAD_RADIUS; dz<=LOAD_RADIUS; dz++) generateChunk(cx+dx,cz+dz);
+      unloadDistantChunks(cx,cz);
+      spawnAnimalsNear(cx,cz);
+    }
+
+    function generateWorld() {
+      // Spawn area is generated first and deliberately kept tree-free.
+      updateChunks(true);
+    }
+
+
+    // Living mobs: passive Minecraft-style animals with simple needs and reactions.
+    // They are peaceful around the player and only flee after being hit.
+    const animals = [];
+    const animalMaterials = {
+      chicken: new THREE.MeshLambertMaterial({color:0xf4f0df}),
+      pig: new THREE.MeshLambertMaterial({color:0xe99a9a}),
+      cow: new THREE.MeshLambertMaterial({color:0xeee9df}),
+      sheep: new THREE.MeshLambertMaterial({color:0xe8e8e8}),
+      rabbit: new THREE.MeshLambertMaterial({color:0xb98b62}),
+      beak: new THREE.MeshLambertMaterial({color:0xe6a52d}),
+      feet: new THREE.MeshLambertMaterial({color:0x9b633d}),
+      pink: new THREE.MeshLambertMaterial({color:0xd97882}),
+      dark: new THREE.MeshLambertMaterial({color:0x51443b}),
+      eye: new THREE.MeshBasicMaterial({color:0x171717})
+    };
+    const MOB_INFO = {
+      chicken:{w:0.62,h:0.55,d:0.72,speed:1.25,hp:2},
+      pig:{w:0.95,h:0.62,d:0.55,speed:0.95,hp:4},
+      cow:{w:1.15,h:0.85,d:0.68,speed:0.8,hp:6},
+      sheep:{w:0.95,h:0.72,d:0.65,speed:0.85,hp:4},
+      rabbit:{w:0.42,h:0.42,d:0.58,speed:1.55,hp:2}
+    };
+
+    function makeAnimal(kind,x,z) {
+      const group = new THREE.Group();
+      const info = MOB_INFO[kind] || MOB_INFO.pig;
+      const bodyMat = animalMaterials[kind];
+      const body = new THREE.Mesh(new THREE.BoxGeometry(info.w,info.h,info.d), bodyMat);
+      body.position.y = kind==='chicken'?0.62:info.h*0.72; group.add(body);
+      const headSize = kind==='cow'?0.48:kind==='rabbit'?0.32:kind==='chicken'?0.34:0.4;
+      const head = new THREE.Group();
+      const headMesh = new THREE.Mesh(new THREE.BoxGeometry(headSize,kind==='cow'?0.48:kind==='rabbit'?0.32:0.38,kind==='cow'?0.42:0.38),bodyMat);
+      headMesh.position.z=0.05; head.add(headMesh);
+      head.position.set(0,kind==='cow'?1.12:kind==='rabbit'?0.72:kind==='chicken'?0.95:0.98,kind==='cow'?0.43:0.34);
+      // Tiny blocky eyes make each animal readable from a distance.
+      for(const side of [-1,1]) {
+        const eye=new THREE.Mesh(new THREE.BoxGeometry(0.055,0.055,0.035),animalMaterials.eye);
+        eye.position.set(side*(kind==='cow'?0.15:kind==='rabbit'?0.095:0.12),0.07,0.245);
+        head.add(eye);
+      }
+      group.add(head);
+      if(kind==='chicken') {
+        const beak=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.12,0.2),animalMaterials.beak); beak.position.set(0,-0.02,0.27); head.add(beak);
+        const comb=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.13,0.1),animalMaterials.pink); comb.position.set(0,0.23,0.02); head.add(comb);
+      }
+      if(kind==='pig') {
+        const snout=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.2,0.12),animalMaterials.pink); snout.position.set(0,-0.06,0.25); head.add(snout);
+      }
+      if(kind==='cow') {
+        for(const side of [-1,1]) {
+          const horn=new THREE.Mesh(new THREE.BoxGeometry(0.11,0.22,0.11),animalMaterials.dark); horn.position.set(side*0.2,0.29,0); head.add(horn);
+          const patch=new THREE.Mesh(new THREE.BoxGeometry(0.25,0.3,0.035),animalMaterials.dark); patch.position.set(side*0.28,0.12,0.02); body.add(patch);
+        }
+      }
+      if(kind==='rabbit') {
+        for(const side of [-1,1]) {
+          const ear=new THREE.Mesh(new THREE.BoxGeometry(0.11,0.42,0.12),bodyMat); ear.position.set(side*0.11,0.31,0); head.add(ear);
+        }
+      }
+      const legs=[];
+      const legX=kind==='rabbit'?0.12:info.w*0.28, legZ=info.d*0.28;
+      for(const lx of [-legX,legX]) for(const lz of [-legZ,legZ]) {
+        const leg=new THREE.Mesh(new THREE.BoxGeometry(kind==='rabbit'?0.1:0.14,kind==='cow'?0.43:0.32,0.13),animalMaterials.feet);
+        leg.position.set(lx,kind==='cow'?0.25:0.2,lz); group.add(leg); legs.push(leg);
+      }
+      const y=Math.max(terrainHeight(Math.floor(x),Math.floor(z)),WATER_LEVEL)+1;
+      group.position.set(x,y,z); scene.add(group);
+      animals.push({group,legs,head,kind,phase:hash2(Math.floor(x),Math.floor(z),11)*6.28,
+        state:'wander',stateTime:1+hash2(Math.floor(x),Math.floor(z),31)*2,targetX:x,targetZ:z,
+        speed:0,alert:0,health:info.hp,maxHealth:info.hp,homeX:x,homeZ:z,grazeTimer:2+Math.random()*5,hitFlash:0});
+    }
+
+    const animalSpawned = new Set();
+    function spawnAnimalsNear(cx,cz) {
+      const ck=chunkKey(cx,cz); if(animalSpawned.has(ck)) return; animalSpawned.add(ck);
+      // Small herds/flocks, with a varied species mix in each generated chunk.
+      const species=['chicken','pig','cow','sheep','rabbit'];
+      const count=4+Math.floor(hash2(cx,cz,91)*3);
+      for(let i=0;i<count && animals.length<54;i++) {
+        const x=cx*CHUNK_SIZE+2+Math.floor(hash2(cx*13+i,cz,21)*12);
+        const z=cz*CHUNK_SIZE+2+Math.floor(hash2(cx,cz*17+i,22)*12);
+        if(Math.abs(x)<5 && Math.abs(z)<5) continue;
+        const biome=getBiome(x,z);
+        let pool=species;
+        if(biome==='desert') pool=['rabbit','chicken'];
+        if(biome==='taiga') pool=['rabbit','sheep','chicken'];
+        const kind=pool[Math.floor(hash2(cx+i,cz-i,73)*pool.length)];
+        if(terrainHeight(x,z)>WATER_LEVEL) makeAnimal(kind,x+0.5,z+0.5);
+      }
+    }
+
+    function chooseAnimalWanderTarget(a) {
+      // Pick a nearby dry, walkable destination rather than blindly drifting.
+      for(let tries=0;tries<7;tries++) {
+        const angle=Math.random()*Math.PI*2;
+        const radius=2+Math.random()*5;
+        const tx=a.group.position.x+Math.cos(angle)*radius;
+        const tz=a.group.position.z+Math.sin(angle)*radius;
+        const h=terrainHeight(Math.floor(tx),Math.floor(tz));
+        if(h>WATER_LEVEL && Math.abs(h-terrainHeight(Math.floor(a.group.position.x),Math.floor(a.group.position.z)))<=1 &&
+           !isSolid(Math.floor(tx),h+1,Math.floor(tz))) {
+          a.targetX=tx; a.targetZ=tz; return true;
+        }
+      }
+      return false;
+    }
+
+    function updateAnimals(dt,now) {
+      const px=player.pos.x, pz=player.pos.z;
+      for(const a of animals) {
+        const x=a.group.position.x, z=a.group.position.z;
+        const dx=px-x, dz=pz-z, distance=Math.hypot(dx,dz);
+        a.phase += dt*(a.speed>0.1?8:1.4);
+        a.stateTime -= dt;
+
+        // Animals are not scared of a nearby player. They may glance over, but
+        // only enter the flee state after the player deliberately hits them.
+        if(distance<8) {
+          a.alert=Math.min(1,a.alert+dt*1.2);
+          if(a.state==='wander' && a.stateTime<0.15 && Math.random()<0.35) {
+            a.state='look'; a.stateTime=0.5+Math.random()*0.7;
+          }
+        } else a.alert=Math.max(0,a.alert-dt*0.6);
+        a.hitFlash=Math.max(0,a.hitFlash-dt);
+
+        if(a.stateTime<=0) {
+          if(a.state==='flee') {
+            a.state='wander'; a.stateTime=1+Math.random()*2; chooseAnimalWanderTarget(a);
+          } else if(a.state==='look') {
+            a.state='wander'; a.stateTime=1.5+Math.random()*3; chooseAnimalWanderTarget(a);
+          } else if(Math.random()<0.22) {
+            a.state='idle'; a.stateTime=1+Math.random()*2;
+          } else if(a.kind!=='rabbit' && Math.random()<0.22) {
+            a.state='graze'; a.stateTime=1.2+Math.random()*2;
+          } else {
+            a.state='wander'; a.stateTime=2+Math.random()*3; chooseAnimalWanderTarget(a);
+          }
+        }
+
+        let vx=0,vz=0;
+        if(a.state==='flee') {
+          const len=Math.hypot(a.targetX-x,a.targetZ-z)||1;
+          vx=(a.targetX-x)/len; vz=(a.targetZ-z)/len;
+          // Keep fleeing away from the player while they remain close.
+          if(distance<7) { vx=-dx/(distance||1); vz=-dz/(distance||1); }
+        } else if(a.state==='wander') {
+          const tx=a.targetX-x, tz=a.targetZ-z, len=Math.hypot(tx,tz);
+          if(len>0.45) { vx=tx/len; vz=tz/len; }
+          else { a.state='idle'; a.stateTime=0.6+Math.random()*1.2; }
+          // Gentle herd/flock tendency: nearby animals of the same species
+          // prefer not to drift too far apart, without moving in a rigid pack.
+          let sx=0,sz=0,n=0;
+          for(const other of animals) if(other!==a && other.kind===a.kind) {
+            const ox=other.group.position.x-x, oz=other.group.position.z-z, d=Math.hypot(ox,oz);
+            if(d>4 && d<11) { sx+=ox/d; sz+=oz/d; n++; }
+          }
+          if(n) { vx+=sx/n*0.28; vz+=sz/n*0.28; const vl=Math.hypot(vx,vz)||1; vx/=vl; vz/=vl; }
+        }
+
+        const baseSpeed=MOB_INFO[a.kind].speed;
+        const desiredSpeed=a.state==='flee'?baseSpeed*(a.kind==='chicken'?2.25:1.8):(a.state==='wander'?baseSpeed:0);
+        a.speed += (desiredSpeed-a.speed)*Math.min(1,dt*5);
+
+        if(a.speed>0.05) {
+          const nx=x+vx*a.speed*dt, nz=z+vz*a.speed*dt;
+          const oldH=terrainHeight(Math.floor(x),Math.floor(z));
+          const newH=terrainHeight(Math.floor(nx),Math.floor(nz));
+          const blocked=newH<=WATER_LEVEL || Math.abs(newH-oldH)>1 || isSolid(Math.floor(nx),newH+1,Math.floor(nz));
+          if(!blocked && Math.abs(nx)<HALF_WORLD-2 && Math.abs(nz)<HALF_WORLD-2) {
+            a.group.position.x=nx; a.group.position.z=nz;
+            a.group.position.y=newH+1;
+            const wanted=Math.atan2(vx,vz);
+            let delta=((wanted-a.group.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;
+            a.group.rotation.y += delta*Math.min(1,dt*7);
+          } else if(a.state==='flee') {
+            // If the direct escape path is blocked, find a safe side route.
+            a.state='wander'; a.stateTime=1; chooseAnimalWanderTarget(a);
+          } else {
+            a.state='idle'; a.stateTime=0.5+Math.random();
+          }
+        }
+
+        // Small species-specific idle gestures make them feel less robotic.
+        const moving=a.speed>0.12;
+        a.legs.forEach((leg,i)=>{leg.rotation.x=moving?Math.sin(a.phase+(i%2)*Math.PI)*0.48:0;});
+        a.head.rotation.x = a.state==='idle' ? Math.sin(now*0.0015+a.phase)*0.08 : (a.state==='graze'?0.38:0);
+        if(a.hitFlash>0) a.group.scale.setScalar(1+Math.sin(now*0.04)*0.035); else a.group.scale.setScalar(1);
+        if(a.state==='look' && distance<8) {
+          const lookAngle=Math.atan2(dx,dz);
+          let turn=((lookAngle-a.group.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;
+          a.group.rotation.y += turn*Math.min(1,dt*4);
+        }
+      }
+
+      // Keep the simulation light: remove mobs far outside the active area.
+      for(let i=animals.length-1;i>=0;i--) {
+        const a=animals[i];
+        if(Math.abs(a.group.position.x-px)>CHUNK_SIZE*(LOAD_RADIUS+3) || Math.abs(a.group.position.z-pz)>CHUNK_SIZE*(LOAD_RADIUS+3)) {
+          scene.remove(a.group); animals.splice(i,1);
+        }
+      }
+    }
+
+    // --- 5. PLAYER STATE, CONTROLS & PHYSICS ---
+    const spawnHeight = Math.max(terrainHeight(0, 0), WATER_LEVEL) + 2.5;
+    const player = {
+      pos: new THREE.Vector3(0.5, spawnHeight, 0.5),
+      vel: new THREE.Vector3(0, 0, 0),
+      yaw: 0,
+      pitch: 0,
+      onGround: false
+    };
+
+    const keys = new Set();
+    let isLocked = false;
+    let selectedSlot = 0;
+
+    // UI Elements
+    const overlay = document.getElementById('overlay');
+    const playButton = document.getElementById('play-button');
+    const crosshair = document.getElementById('crosshair');
+    const hotbarContainer = document.getElementById('hotbar-container');
+    const hotbarEl = document.getElementById('hotbar');
+    const selectedLabel = document.getElementById('selected-label');
+    const hudInfo = document.getElementById('hud-info');
+    const coordsEl = document.getElementById('coords');
+    const biomeEl = document.getElementById('biome-label');
+    const blockCountEl = document.getElementById('block-count');
+    const statusMsg = document.getElementById('status-msg');
+
+    function updateHudBlockCount() {
+      if (blockCountEl) {
+        blockCountEl.textContent = `Blocks: ${voxelMap.size}`;
+      }
+    }
+
+    // Build hotbar UI
+    function initHotbar() {
+      hotbarEl.innerHTML = '';
+      HOTBAR_BLOCKS.forEach((item, index) => {
+        const slot = document.createElement('button');
+        slot.type = 'button';
+        slot.className = `hotbar-slot relative w-12 h-12 rounded-lg border-2 border-slate-500/80 bg-slate-800/90 flex items-center justify-center cursor-pointer overflow-hidden ${index === selectedSlot ? 'active' : ''}`;
+        slot.innerHTML = `
+          <img src="${blockIcons[item.id]}" alt="${item.name}" class="w-9 h-9 rounded-sm pointer-events-none" style="image-rendering: pixelated;" />
+          <span class="absolute top-0.5 left-1 text-[10px] font-bold text-white drop-shadow pointer-events-none">${index + 1}</span>
+        `;
+        slot.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectSlot(index);
+        });
+        hotbarEl.appendChild(slot);
+      });
+    }
+
+    function selectSlot(index) {
+      selectedSlot = (index + HOTBAR_BLOCKS.length) % HOTBAR_BLOCKS.length;
+      const slots = hotbarEl.querySelectorAll('.hotbar-slot');
+      slots.forEach((s, i) => s.classList.toggle('active', i === selectedSlot));
+      selectedLabel.textContent = HOTBAR_BLOCKS[selectedSlot].name;
+    }
+
+    // Keyboard-first game controls (no pointer lock or mouse required).
+    function showGame() {
+      isLocked = true;
+      overlay.classList.add('hidden');
+      crosshair.classList.remove('hidden');
+      hotbarContainer.classList.remove('hidden');
+      hudInfo.classList.remove('hidden');
+      inventoryPanel.classList.add('hidden');
+      canvasEl.focus?.();
+    }
+
+    function pauseGame() {
+      isLocked = false;
+      overlay.classList.remove('hidden');
+      crosshair.classList.add('hidden');
+      hotbarContainer.classList.add('hidden');
+      hudInfo.classList.add('hidden');
+      inventoryPanel.classList.add('hidden');
+      highlightMesh.visible = false;
+      keys.clear();
+      playButton.textContent = 'RESUME';
+    }
+
+    playButton.addEventListener('click', showGame);
+
+    // Keyboard controls. Camera keys are held for continuous, smooth rotation.
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        if (inventoryOpen) closeInventory();
+        else if (isLocked) pauseGame();
+        return;
+      }
+
+      if (!isLocked) return;
+      const controlledKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Digit2', 'Digit4', 'Digit5', 'Digit6'];
+      if (controlledKeys.includes(e.code)) e.preventDefault();
+
+      if (inventoryOpen) {
+        if (e.code === 'KeyI') closeInventory();
+        return;
+      }
+
+      if (controlledKeys.includes(e.code)) {
+        keys.add(e.code);
+        return;
+      }
+
+      if (e.repeat && ['Digit1', 'Digit7', 'Digit8', 'Enter', 'KeyI'].includes(e.code)) return;
+
+      if (e.code === 'Digit1') {
+        breakTargetBlock();
+      } else if (e.code === 'Digit7') {
+        selectSlot(selectedSlot - 1);
+      } else if (e.code === 'Digit8') {
+        selectSlot(selectedSlot + 1);
+      } else if (e.code === 'Digit0') {
+        if (player.onGround) {
+          player.vel.y = JUMP_SPEED;
+          player.onGround = false;
+        }
+      } else if (e.code === 'KeyI') {
+        openInventory();
+      } else if (e.code === 'Enter') {
+        if (!attackAimedMob()) placeTargetBlock();
+      }
+    });
+
+    document.addEventListener('keyup', (e) => {
+      keys.delete(e.code);
+    });
+
+    const inventoryPanel = document.getElementById('inventory-panel');
+    const inventoryItems = document.getElementById('inventory-items');
+    let inventoryOpen = false;
+
+    function openInventory() {
+      inventoryOpen = true;
+      keys.clear();
+      inventoryItems.innerHTML = HOTBAR_BLOCKS.map((item, index) => `
+        <div class="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 p-2">
+          <img src="${blockIcons[item.id]}" alt="" class="h-8 w-8 rounded" />
+          <span>${index + 1}. ${item.name}</span>
+        </div>
+      `).join('');
+      inventoryPanel.classList.remove('hidden');
+    }
+
+    function closeInventory() {
+      inventoryOpen = false;
+      inventoryPanel.classList.add('hidden');
+    }
+
+    // Prevent context menu on right-click
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // --- 6. RAYCASTING & BLOCK INTERACTION ---
+    const raycaster = new THREE.Raycaster();
+    raycaster.far = MAX_REACH;
+    const screenCenter = new THREE.Vector2(0, 0);
+    let currentHit = null;
+    let nearbyRaycastMeshes = [];
+    let raycastRefreshCounter = 0;
+
+    function updateRaycast() {
+      if (!isLocked) {
+        currentHit = null;
+        highlightMesh.visible = false;
+        return;
+      }
+      // Refresh the raycast candidate list periodically. The renderer already
+      // performs Three.js frustum culling; this additionally avoids testing
+      // every world block when the player interacts with a nearby block.
+      if ((raycastRefreshCounter++ % 6) === 0) {
+        const px = camera.position.x, py = camera.position.y, pz = camera.position.z;
+        const maxDistSq = 11 * 11;
+        nearbyRaycastMeshes = interactableMeshes.filter(mesh => {
+          const dx = mesh.position.x - px;
+          const dy = mesh.position.y - py;
+          const dz = mesh.position.z - pz;
+          return dx * dx + dy * dy + dz * dz <= maxDistSq;
+        });
+      }
+      raycaster.setFromCamera(screenCenter, camera);
+      const hits = raycaster.intersectObjects(nearbyRaycastMeshes, false);
+      if (hits.length > 0) {
+        currentHit = hits[0];
+        const { x, y, z } = currentHit.object.userData;
+        highlightMesh.position.set(x + 0.5, y + 0.5, z + 0.5);
+        highlightMesh.visible = true;
+      } else {
+        currentHit = null;
+        highlightMesh.visible = false;
+      }
+    }
+
+    function ensureNeighborMeshes(x, y, z) {
+      const neighbors = [
+        [1, 0, 0], [-1, 0, 0],
+        [0, 1, 0], [0, -1, 0],
+        [0, 0, 1], [0, 0, -1]
+      ];
+      for (const [dx, dy, dz] of neighbors) {
+        const nx = x + dx;
+        const ny = y + dy;
+        const nz = z + dz;
+        const t = getVoxel(nx, ny, nz);
+        if (t !== BLOCK.AIR && !meshMap.has(keyOf(nx, ny, nz))) {
+          addBlockMesh(nx, ny, nz, t);
+        }
+      }
+    }
+
+    function playerIntersectsBlock(bx, by, bz) {
+      const minX = player.pos.x - PLAYER_RADIUS;
+      const maxX = player.pos.x + PLAYER_RADIUS;
+      const minY = player.pos.y;
+      const maxY = player.pos.y + PLAYER_HEIGHT;
+      const minZ = player.pos.z - PLAYER_RADIUS;
+      const maxZ = player.pos.z + PLAYER_RADIUS;
+
+      return (
+        maxX > bx && minX < bx + 1 &&
+        maxY > by && minY < by + 1 &&
+        maxZ > bz && minZ < bz + 1
+      );
+    }
+
+    function breakTargetBlock() {
+      if (!currentHit) return;
+      const { x, y, z } = currentHit.object.userData;
+      setVoxel(x, y, z, BLOCK.AIR);
+      ensureNeighborMeshes(x, y, z);
+      currentHit = null;
+    }
+
+    function attackAimedMob() {
+      if(!isLocked) return false;
+      const direction=new THREE.Vector3(); camera.getWorldDirection(direction);
+      let target=null, best=5.2;
+      for(const mob of animals) {
+        const center=mob.group.position.clone().add(new THREE.Vector3(0,0.75,0));
+        const to=center.sub(camera.position), distance=to.length();
+        if(distance>best || distance<0.1) continue;
+        to.normalize();
+        if(direction.dot(to)>0.94) { target=mob; best=distance; }
+      }
+      if(!target) return false;
+      target.health-=1; target.hitFlash=0.35;
+      target.state='flee'; target.stateTime=2.2+Math.random()*1.2;
+      const x=target.group.position.x, z=target.group.position.z;
+      const dx=x-player.pos.x, dz=z-player.pos.z, len=Math.hypot(dx,dz)||1;
+      target.targetX=x+dx/len*(target.kind==='rabbit'?9:7);
+      target.targetZ=z+dz/len*(target.kind==='rabbit'?9:7);
+      if(target.health<=0) {
+        scene.remove(target.group);
+        const index=animals.indexOf(target); if(index>=0) animals.splice(index,1);
+      }
+      return true;
+    }
+
+    function placeTargetBlock() {
+      if (!currentHit) return;
+      const { x, y, z } = currentHit.object.userData;
+      const normal = currentHit.face.normal;
+      const nx = x + Math.round(normal.x);
+      const ny = y + Math.round(normal.y);
+      const nz = z + Math.round(normal.z);
+
+      if (!playerIntersectsBlock(nx, ny, nz)) {
+        const blockType = HOTBAR_BLOCKS[selectedSlot].id;
+        setVoxel(nx, ny, nz, blockType);
+      }
+    }
+
+    // --- 7. COLLISION DETECTION ---
+    function collidesAt(px, py, pz) {
+      const minX = Math.floor(px - PLAYER_RADIUS);
+      const maxX = Math.floor(px + PLAYER_RADIUS);
+      const minY = Math.floor(py + 0.001);
+      const maxY = Math.floor(py + PLAYER_HEIGHT - 0.001);
+      const minZ = Math.floor(pz - PLAYER_RADIUS);
+      const maxZ = Math.floor(pz + PLAYER_RADIUS);
+
+      for (let x = minX; x <= maxX; x++) {
+        for (let y = minY; y <= maxY; y++) {
+          for (let z = minZ; z <= maxZ; z++) {
+            if (isSolid(x, y, z)) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function updatePhysics(dt) {
+      // Smooth continuous camera rotation while a camera key is held.
+      const cameraTurnSpeed = 1.8; // radians per second
+      if (keys.has('Digit4')) player.yaw += cameraTurnSpeed * dt;
+      if (keys.has('Digit6')) player.yaw -= cameraTurnSpeed * dt;
+      if (keys.has('Digit2')) player.pitch += cameraTurnSpeed * dt;
+      if (keys.has('Digit5')) player.pitch -= cameraTurnSpeed * dt;
+      player.pitch = THREE.MathUtils.clamp(player.pitch, -Math.PI / 2 + 0.05, Math.PI / 2 - 0.05);
+
+      // Camera orientation from yaw/pitch
+      const euler = new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ');
+      camera.quaternion.setFromEuler(euler);
+
+      if (isLocked) {
+        const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
+        const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
+
+        const moveDir = new THREE.Vector3();
+        if (keys.has('ArrowUp')) moveDir.add(forward);
+        if (keys.has('ArrowDown')) moveDir.sub(forward);
+        if (keys.has('ArrowRight')) moveDir.add(right);
+        if (keys.has('ArrowLeft')) moveDir.sub(right);
+
+        if (moveDir.lengthSq() > 0) {
+          moveDir.normalize().multiplyScalar(MOVE_SPEED);
+        }
+        player.vel.x = moveDir.x;
+        player.vel.z = moveDir.z;
+
+      } else {
+        player.vel.x = 0;
+        player.vel.z = 0;
+      }
+
+      // Gravity
+      player.vel.y -= GRAVITY * dt;
+      if (player.vel.y < -35) player.vel.y = -35;
+
+      // Move X
+      const nextX = player.pos.x + player.vel.x * dt;
+      if (!collidesAt(nextX, player.pos.y, player.pos.z)) {
+        player.pos.x = nextX;
+      } else if (player.onGround && !collidesAt(nextX, player.pos.y + 1.01, player.pos.z)) {
+        player.pos.x = nextX; player.pos.y += 1.01;
+      }
+
+      // Move Z, automatically stepping up a single block when grounded.
+      const nextZ = player.pos.z + player.vel.z * dt;
+      if (!collidesAt(player.pos.x, player.pos.y, nextZ)) {
+        player.pos.z = nextZ;
+      } else if (player.onGround && !collidesAt(player.pos.x, player.pos.y + 1.01, nextZ)) {
+        player.pos.z = nextZ; player.pos.y += 1.01;
+      }
+
+      // Move Y
+      const nextY = player.pos.y + player.vel.y * dt;
+      if (!collidesAt(player.pos.x, nextY, player.pos.z)) {
+        player.pos.y = nextY;
+        player.onGround = false;
+      } else {
+        if (player.vel.y < 0) player.onGround = true;
+        player.vel.y = 0;
+      }
+
+      // Safety respawn if player falls off the world edge
+      if (player.pos.y < -20) {
+        player.pos.set(0.5, spawnHeight, 0.5);
+        player.vel.set(0, 0, 0);
+      }
+
+      camera.position.set(player.pos.x, player.pos.y + EYE_HEIGHT, player.pos.z);
+
+      // Update coordinates HUD
+      coordsEl.textContent = `X: ${Math.floor(player.pos.x)}  Y: ${Math.floor(player.pos.y)}  Z: ${Math.floor(player.pos.z)}`;
+      if (biomeEl) biomeEl.textContent = `Biome: ${getBiome(Math.floor(player.pos.x), Math.floor(player.pos.z)).replace(/^./, c => c.toUpperCase())}`;
+    }
+
+    // --- 8. RESIZE HANDLER & MAIN LOOP ---
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      updatePhysics(dt);
+      updateChunks();
+      updateAnimals(dt, now);
+      updateRaycast();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      initHotbar();
+      generateWorld();
+      animate(performance.now());
+    };
+  </script>
+</body>
+</html>

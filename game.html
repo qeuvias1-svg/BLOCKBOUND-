@@ -88,7 +88,9 @@
 
     .mode-btn { padding: 9px 14px; border: 2px solid #475569; border-radius: 8px; background: #1e293b; color: #cbd5e1; font: 10px 'Press Start 2P', monospace; cursor: pointer; }
     .mode-btn.active-mode { border-color: #4ade80; color: #86efac; background: #14532d; }
-    #survival-stats { position:fixed; left:50%; bottom:48px; transform:translateX(-50%); z-index:20; color:white; background:rgba(15,23,42,.72); border:1px solid rgba(255,255,255,.2); border-radius:5px; padding:2px 6px; font-size:8px; pointer-events:none; text-shadow:1px 1px #000; white-space:nowrap; }
+    #survival-stats { position:fixed; left:50%; bottom:48px; transform:translateX(-50%); z-index:20; color:white; background:rgba(15,23,42,.78); border:1px solid rgba(255,255,255,.22); border-radius:6px; padding:4px 8px; font-size:13px; line-height:1.25; pointer-events:none; text-shadow:1px 1px #000; white-space:nowrap; }
+    #heart-row { display:flex; justify-content:center; gap:3px; font-size:18px; line-height:1; }
+    .heart-full { color:#ef4444; } .heart-half { color:#fb7185; opacity:.72; } .heart-empty { color:#64748b; }
     .play-btn {
       background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
       border: 3px solid #14532d;
@@ -119,7 +121,7 @@
     <div id="block-count" class="text-slate-300">Blocks: 0</div>
   </div>
 
-  <div id="survival-stats" class="hidden">❤ 30/30　🍗 20/20　☀ Day 1</div>
+  <div id="survival-stats" class="hidden"><div id="heart-row" aria-label="Health: 5 of 5 hearts"></div><div id="survival-meta">🍗 20/20　☀ Day 1</div></div>
 
   <!-- Bottom Hotbar HUD -->
   <div id="hotbar-container" class="hidden fixed bottom-1.5 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-0.5 pointer-events-none">
@@ -154,13 +156,37 @@
         Explore, build and survive
       </p>
 
-      <div class="flex justify-center gap-1 mb-1">
-        <button id="survival-mode" class="mode-btn active-mode !py-1 !px-1.5 !text-[6px] !border !rounded">SURVIVAL</button>
-        <button id="creative-mode" class="mode-btn !py-1 !px-1.5 !text-[6px] !border !rounded">CREATIVE</button>
+      <div class="grid grid-cols-2 gap-1 mb-1 text-left">
+        <label class="text-[6px] text-slate-300">WORLD NAME
+          <input id="world-name" maxlength="40" value="My World" class="mt-0.5 w-full rounded bg-slate-800 border border-slate-600 px-1.5 py-1 text-[8px] text-white outline-none" />
+        </label>
+        <label class="text-[6px] text-slate-300">SEED (blank = random)
+          <input id="world-seed" placeholder="Random seed" class="mt-0.5 w-full rounded bg-slate-800 border border-slate-600 px-1.5 py-1 text-[8px] text-white outline-none" />
+        </label>
       </div>
-      <button id="play-button" class="play-btn pixel-font text-[7px] text-white px-2.5 py-1.5 rounded cursor-pointer mb-1.5">
-        CREATE WORLD
-      </button>
+      <div class="flex justify-center gap-1 mb-1">
+        <button id="survival-mode" type="button" aria-pressed="true" class="mode-btn active-mode !py-1 !px-1.5 !text-[6px] !border !rounded">SURVIVAL</button>
+        <button id="creative-mode" type="button" aria-pressed="false" class="mode-btn !py-1 !px-1.5 !text-[6px] !border !rounded">CREATIVE</button>
+      </div>
+      <div class="flex flex-col items-center gap-1 mb-1.5">
+        <button id="play-button" class="play-btn pixel-font text-[7px] text-white px-2.5 py-1.5 rounded cursor-pointer">
+          CREATE WORLD
+        </button>
+        <div class="flex gap-1">
+          <button id="load-last-world" class="mode-btn !py-1 !px-2 !text-[6px]">LOAD LAST SAVED WORLD</button>
+          <button id="new-world" class="mode-btn !py-1 !px-2 !text-[6px]">NEW WORLD</button>
+        </div>
+        <div class="flex gap-1 w-full mt-1">
+          <select id="saved-world-select" aria-label="Saved worlds" class="min-w-0 flex-1 rounded bg-slate-800 border border-slate-600 px-1 py-1 text-[7px] text-white">
+            <option value="">Saved worlds on this device</option>
+          </select>
+          <button id="load-selected-world" type="button" class="mode-btn !py-1 !px-2 !text-[6px]">LOAD</button>
+        </div>
+        <div class="flex justify-center gap-1 mt-1">
+          <button id="export-world" type="button" class="mode-btn !py-1 !px-2 !text-[6px]">EXPORT WORLD</button>
+          <label class="mode-btn !py-1 !px-2 !text-[6px]">IMPORT WORLD<input id="import-world-file" type="file" accept="application/json,.json" class="hidden" /></label>
+        </div>
+      </div>
 
       <div class="grid grid-cols-2 gap-x-1.5 gap-y-0.5 text-left text-[6px] leading-tight bg-slate-950/70 border border-slate-800 rounded p-1.5 text-slate-200">
         <div><span class="text-amber-300 font-bold">Arrows</span> — Move (2x ↑ sprint)</div>
@@ -171,7 +197,7 @@
         <div><span class="text-amber-300 font-bold">0</span> — Jump (double-tap to fly in Creative)</div>
         <div><span class="text-amber-300 font-bold">7 / 8</span> — Hotbar L/R</div>
         <div><span class="text-amber-300 font-bold">SPACE / SHIFT</span> — Fly up/down (Creative)</div>
-        <div><span class="text-amber-300 font-bold">I</span> — Inventory</div>
+        <div><span class="text-amber-300 font-bold">3</span> — Inventory</div>
         <div class="col-span-2 text-center text-emerald-200 pt-0.5">Mobs: chickens, pigs, cows, sheep, rabbits</div>
         <div class="col-span-2 text-center pt-0.5 border-t border-slate-800/80">
           <span class="text-amber-300 font-bold">ESC</span> — Pause
@@ -186,15 +212,14 @@
 
   <script>
     /**
-     * BlockBound - Single-File 3D Voxel Sandbox (Performance Optimized)
+     * BlockBound - Seeded Infinite Voxel Sandbox (Foundation Update)
      * Built with Three.js r128 + Upgraded 32x32 Procedural Pixel-Art Canvas Textures
      */
 
     // --- 1. CONSTANTS & BLOCK DEFINITIONS ---
-    const WORLD_SIZE = 1024; // 1024x1024 world, generated in nearby chunks
+    // X/Z are unbounded: terrain is generated only in nearby chunks.
     const CHUNK_SIZE = 16;
-    const LOAD_RADIUS = 2; // 5x5 chunks; outer terrain fades naturally into fog
-    const HALF_WORLD = WORLD_SIZE / 2;
+    const LOAD_RADIUS = 1; // 3x3 chunks: much lighter on low-end laptops
     const WATER_LEVEL = 2;
     const PLAYER_HEIGHT = 1.7;
     const PLAYER_RADIUS = 0.32;
@@ -205,7 +230,14 @@
     const MAX_REACH = 7.0;
     const DAY_LENGTH = 600000; // 10-minute Minecraft-style day/night cycle
     let gameMode = 'survival';
-    let health = 30, hunger = 20, worldAge = 0;
+    let worldSeed = 1;
+    let worldName = 'My World';
+    let worldId = 'default';
+    let worldEdits = new Map(); // persistent player changes: key -> block id (0 = air)
+    let worldStarted = false;
+    let saveTimer = 0;
+    const MAX_HEALTH = 10; // 2 health points per heart; 5 hearts total
+    let health = MAX_HEALTH, hunger = 20, worldAge = 0;
     let hungerTick = 0, lastForwardTap = 0, sprintUntil = 0;
     let foodCount = 0;
 
@@ -306,7 +338,7 @@
 
     // Deterministic pseudo-random helper for consistent pixel noise
     function hash2(x, y, seed = 1) {
-      const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
+      const n = Math.sin(x * 127.1 + y * 311.7 + (seed + worldSeed * 0.000137) * 74.7) * 43758.5453;
       return n - Math.floor(n);
     }
 
@@ -1004,14 +1036,16 @@
     // --- 3. SCENE, CAMERA, RENDERER, LIGHTING ---
     const canvasEl = document.getElementById('game-canvas');
     const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 0.85)); // Lower internal resolution for low-end integrated GPUs
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 0.65)); // Lower pixel workload for low-end integrated GPUs
     renderer.setSize(window.innerWidth, window.innerHeight);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87ceeb); // Crisp sky blue
-    scene.fog = new THREE.Fog(0x87ceeb, 34, 58);
+    // Dense distance fog hides the edge of the loaded 3x3 chunk area.
+    // Keep the fog end comfortably inside the camera far plane to avoid seeing unloaded terrain.
+    scene.fog = new THREE.Fog(0x87ceeb, 14, 31);
 
-    const camera = new THREE.PerspectiveCamera(84, window.innerWidth / window.innerHeight, 0.1, 58);
+    const camera = new THREE.PerspectiveCamera(84, window.innerWidth / window.innerHeight, 0.1, 34);
     scene.add(camera);
 
     // Warm/cool hemisphere light + ambient + directional sunlight so 32x32 textures pop
@@ -1108,6 +1142,7 @@
 
     function setVoxel(x, y, z, type) {
       const k = keyOf(x, y, z);
+      worldEdits.set(k, type);
       if (type === BLOCK.AIR) {
         voxelMap.delete(k);
         removeBlockMesh(x, y, z);
@@ -1116,11 +1151,26 @@
         addBlockMesh(x, y, z, type);
       }
       updateHudBlockCount();
+      scheduleWorldSave();
     }
 
+    // Seed offsets make the whole terrain layout (not just trees) change with the world seed.
+    let cachedOffsetSeed = -1;
+    let cachedSeedOffsets = null;
+    function getSeedOffsets() {
+      if (cachedOffsetSeed === (worldSeed >>> 0) && cachedSeedOffsets) return cachedSeedOffsets;
+      let a = (worldSeed >>> 0) ^ 0x9e3779b9;
+      a = Math.imul(a ^ (a >>> 16), 0x21f0aaad); a = Math.imul(a ^ (a >>> 15), 0x735a2d97); a ^= a >>> 15;
+      let b = (worldSeed >>> 0) ^ 0x85ebca6b;
+      b = Math.imul(b ^ (b >>> 16), 0x21f0aaad); b = Math.imul(b ^ (b >>> 15), 0x735a2d97); b ^= b >>> 15;
+      cachedOffsetSeed = worldSeed >>> 0;
+      cachedSeedOffsets = { x: (a >>> 0) % 100000, z: (b >>> 0) % 100000 };
+      return cachedSeedOffsets;
+    }
     // Broad deterministic biome regions, blended by low-frequency noise.
     // Biomes: ocean, desert, plains, forest, taiga, and mountains.
     function getBiome(x, z) {
+      const off = getSeedOffsets(); x += off.x; z += off.z;
       const oceanNoise = Math.sin(x * 0.011 + 1.2) * Math.cos(z * 0.011 - 0.8) +
                          Math.sin((x + z) * 0.007) * 0.4;
       if (oceanNoise < -0.62 && Math.hypot(x, z) > 18) return 'ocean';
@@ -1139,6 +1189,7 @@
 
     function terrainHeight(x, z) {
       const biome = getBiome(x, z);
+      const off = getSeedOffsets(); x += off.x; z += off.z;
       const base = Math.sin(x * 0.16) * Math.cos(z * 0.16) * 2.2 +
                    Math.sin((x + z) * 0.09) * 1.7 +
                    Math.cos((x - z) * 0.23) * 0.7;
@@ -1156,6 +1207,7 @@
 
     function isCave(x, y, z, surfaceH) {
       if (y <= WORLD_MIN_Y + 1 || y >= surfaceH - 1) return false;
+      const off = getSeedOffsets(); x += off.x; z += off.z;
       const c1 = Math.sin(x * 0.21 + y * 0.28) * Math.cos(z * 0.21 - y * 0.17);
       const c2 = Math.cos((x + z) * 0.16 + y * 0.23);
       return (c1 + c2 * 0.65) > 0.92;
@@ -1313,7 +1365,6 @@
       // Generate deterministic terrain data for this chunk (with caves, ores, oceans & bedrock).
       for (let x = minX; x < maxX; x++) {
         for (let z = minZ; z < maxZ; z++) {
-          if (x < -HALF_WORLD || x >= HALF_WORLD || z < -HALF_WORLD || z >= HALF_WORLD) continue;
           const h = terrainHeight(x, z);
           const biome = getBiome(x, z);
           voxelMap.set(keyOf(x, WORLD_MIN_Y, z), BLOCK.BEDROCK);
@@ -1371,6 +1422,16 @@
 
       buildVillage(cx, cz);
 
+      // Reapply player edits after deterministic terrain/structures are generated.
+      for (const [editKey, editType] of worldEdits) {
+        const parts = editKey.split(',').map(Number);
+        const ex = parts[0], ey = parts[1], ez = parts[2];
+        if (floorDiv(ex, CHUNK_SIZE) === cx && floorDiv(ez, CHUNK_SIZE) === cz) {
+          if (editType === BLOCK.AIR) voxelMap.delete(editKey);
+          else voxelMap.set(editKey, editType);
+        }
+      }
+
       // Mesh only exposed blocks in this chunk across full cave-to-canopy height.
       for (let x = minX; x < maxX; x++) for (let z = minZ; z < maxZ; z++) {
         for (let y = WORLD_MIN_Y; y <= WORLD_MAX_Y; y++) {
@@ -1392,36 +1453,185 @@
       updateHudBlockCount();
     }
 
+    const pendingChunks = new Map();
     function unloadDistantChunks(centerCX, centerCZ) {
       for (const ck of Array.from(loadedChunks)) {
         const [cx,cz] = ck.split(',').map(Number);
         if (Math.abs(cx-centerCX) <= LOAD_RADIUS && Math.abs(cz-centerCZ) <= LOAD_RADIUS) continue;
         const keys = chunkMeshKeys.get(ck);
-        if (keys) {
-          for (const k of Array.from(keys)) {
-            const [x, y, z] = k.split(',').map(Number);
-            removeBlockMesh(x, y, z);
-          }
+        if (keys) for (const k of Array.from(keys)) {
+          const [x, y, z] = k.split(',').map(Number);
+          removeBlockMesh(x, y, z);
+        }
+        // Free voxel data too; the seed regenerates untouched terrain, edits are stored separately.
+        const minX = cx * CHUNK_SIZE, minZ = cz * CHUNK_SIZE;
+        for (let x=minX; x<minX+CHUNK_SIZE; x++) for (let z=minZ; z<minZ+CHUNK_SIZE; z++) {
+          for (let y=WORLD_MIN_Y; y<=WORLD_MAX_Y+12; y++) voxelMap.delete(keyOf(x,y,z));
         }
         loadedChunks.delete(ck);
+      }
+      for (const ck of Array.from(pendingChunks.keys())) {
+        const [cx,cz] = ck.split(',').map(Number);
+        if (Math.abs(cx-centerCX) > LOAD_RADIUS+1 || Math.abs(cz-centerCZ) > LOAD_RADIUS+1) pendingChunks.delete(ck);
       }
     }
 
     let lastChunkCX = Infinity, lastChunkCZ = Infinity;
+    function queueNearbyChunks(cx, cz) {
+      for (let dx=-LOAD_RADIUS; dx<=LOAD_RADIUS; dx++) for (let dz=-LOAD_RADIUS; dz<=LOAD_RADIUS; dz++) {
+        const nx=cx+dx, nz=cz+dz, ck=chunkKey(nx,nz);
+        if (!loadedChunks.has(ck) && !pendingChunks.has(ck)) pendingChunks.set(ck, dx*dx+dz*dz);
+      }
+    }
+    function processChunkQueue() {
+      if (!pendingChunks.size) return;
+      let bestKey=null, bestDist=Infinity;
+      for (const [ck,dist] of pendingChunks) if (dist<bestDist) { bestDist=dist; bestKey=ck; }
+      if (bestKey) {
+        pendingChunks.delete(bestKey);
+        const [cx,cz]=bestKey.split(',').map(Number);
+        generateChunk(cx,cz);
+      }
+    }
     function updateChunks(force=false) {
       const cx = floorDiv(Math.floor(player.pos.x), CHUNK_SIZE);
       const cz = floorDiv(Math.floor(player.pos.z), CHUNK_SIZE);
       if (!force && cx === lastChunkCX && cz === lastChunkCZ) return;
       lastChunkCX = cx; lastChunkCZ = cz;
-      for (let dx=-LOAD_RADIUS; dx<=LOAD_RADIUS; dx++)
-        for (let dz=-LOAD_RADIUS; dz<=LOAD_RADIUS; dz++) generateChunk(cx+dx,cz+dz);
+      queueNearbyChunks(cx,cz);
       unloadDistantChunks(cx,cz);
       spawnAnimalsNear(cx,cz);
       spawnFishesNear(cx,cz);
     }
 
     function generateWorld() {
+      lastChunkCX = Infinity; lastChunkCZ = Infinity;
+      pendingChunks.clear();
       updateChunks(true);
+    }
+
+    // Browser-local persistent worlds. Terrain is regenerated from its seed;
+    // only player edits and the small player-state snapshot need storage.
+    let worldDBPromise = null;
+    function openWorldDB() {
+      if (!('indexedDB' in window)) return Promise.resolve(null);
+      if (worldDBPromise) return worldDBPromise;
+      worldDBPromise = new Promise((resolve) => {
+        const req = indexedDB.open('BlockBoundWorlds', 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('worlds')) db.createObjectStore('worlds', { keyPath: 'id' });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      });
+      return worldDBPromise;
+    }
+    async function readSavedWorld(id) {
+      const db = await openWorldDB(); if (!db) return null;
+      return new Promise(resolve => {
+        const tx=db.transaction('worlds','readonly'), req=tx.objectStore('worlds').get(id);
+        req.onsuccess=()=>resolve(req.result || null); req.onerror=()=>resolve(null);
+      });
+    }
+    async function listSavedWorlds() {
+      const db = await openWorldDB(); if (!db) return [];
+      return new Promise(resolve => {
+        const tx=db.transaction('worlds','readonly'), req=tx.objectStore('worlds').getAll();
+        req.onsuccess=()=>resolve((req.result || []).sort((a,b)=>(b.savedAt||0)-(a.savedAt||0)));
+        req.onerror=()=>resolve([]);
+      });
+    }
+    async function refreshSavedWorldMenu() {
+      const select=document.getElementById('saved-world-select'); if(!select) return;
+      const worlds=await listSavedWorlds();
+      select.innerHTML='<option value="">Saved worlds on this device</option>';
+      for(const w of worlds){
+        const opt=document.createElement('option'); opt.value=w.id;
+        opt.textContent=`${w.name || 'World'} · seed ${w.seed} · ${w.mode || 'survival'}`;
+        select.appendChild(opt);
+      }
+    }
+    async function writeSavedWorld() {
+      if (!worldStarted) return;
+      const db=await openWorldDB(); if (!db) return;
+      const data={id:worldId,name:worldName,seed:worldSeed,mode:gameMode,edits:Array.from(worldEdits.entries()),
+        player:{x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pitch:player.pitch},
+        health,hunger,worldAge,blocks:Array.from(blockInventory.entries()),items:Array.from(itemInventory.entries()),foodCount,savedAt:Date.now()};
+      await new Promise(resolve=>{
+        const tx=db.transaction('worlds','readwrite'); tx.objectStore('worlds').put(data);
+        tx.oncomplete=resolve; tx.onerror=resolve; tx.onabort=resolve;
+      });
+      try { localStorage.setItem('BlockBoundLastWorld', worldId); } catch (_) {}
+      const status=document.getElementById('status-msg');
+      if(status && !isLocked) status.textContent='World saved on this device.';
+    }
+    function scheduleWorldSave() {
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer=setTimeout(()=>{ saveTimer=0; writeSavedWorld(); },1200);
+    }
+    async function startSelectedWorld(forceSavedId=null) {
+      // Remember the mode the player selected before awaiting IndexedDB.
+      // A stale save with the same name/seed must not silently switch modes.
+      const requestedMode = gameMode;
+      const seedField=document.getElementById('world-seed');
+      const nameField=document.getElementById('world-name');
+      worldName=(nameField?.value.trim() || 'My World').slice(0,40);
+      const seedText=(seedField?.value || '').trim();
+      if (seedText) {
+        let h=2166136261; for (let i=0;i<seedText.length;i++) { h^=seedText.charCodeAt(i); h=Math.imul(h,16777619); }
+        worldSeed=h>>>0;
+      } else if (!worldStarted) worldSeed=(Math.random()*0xFFFFFFFF)>>>0;
+      worldId=forceSavedId || (worldName.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+worldSeed);
+      const saved=await readSavedWorld(worldId);
+      if (saved) {
+        worldName=saved.name || worldName;
+        worldSeed=saved.seed ?? worldSeed;
+        // Restore saved mode only when explicitly loading the last saved world.
+        // Creating a world honours the Survival/Creative button just clicked.
+        gameMode = forceSavedId ? (saved.mode || requestedMode) : requestedMode;
+      } else {
+        gameMode = requestedMode;
+      }
+      // Spawn is deterministic for a seed, so every player entering the same seed starts at the same place.
+      spawnX = 0; spawnZ = 0;
+      spawnHeight = Math.max(terrainHeight(spawnX, spawnZ), WATER_LEVEL) + 2.5;
+      // Clear current scene/world data before opening the selected seed.
+      for (const mesh of Array.from(meshMap.values())) scene.remove(mesh);
+      voxelMap.clear(); meshMap.clear(); chunkMeshKeys.clear(); interactableMeshes.length=0; interactableMeshIndex.clear();
+      loadedChunks.clear(); pendingChunks.clear();
+      for (const a of animals) scene.remove(a.group); animals.length=0; animalSpawned.clear();
+      for (const f of fishes) scene.remove(f.group); fishes.length=0; fishSpawned.clear();
+      worldEdits=new Map(saved?.edits || []);
+      if (saved?.player) {
+        player.pos.set(saved.player.x,saved.player.y,saved.player.z);
+        player.yaw=saved.player.yaw||0; player.pitch=saved.player.pitch||0;
+        health=saved.health ?? MAX_HEALTH; hunger=saved.hunger ?? 20; worldAge=saved.worldAge ?? 0;
+        if (saved.blocks) { blockInventory.clear(); for (const [id,count] of saved.blocks) blockInventory.set(id,count); }
+        if (saved.items) { itemInventory.clear(); for (const [name,count] of saved.items) itemInventory.set(name,count); }
+        foodCount=saved.foodCount ?? 0;
+      } else {
+        player.pos.set(spawnX+0.5,spawnHeight,spawnZ+0.5); player.yaw=0; player.pitch=0;
+        health=MAX_HEALTH; hunger=20;
+        // Start fresh worlds in the morning rather than at phase 0 (night).
+        // With the current clock curve, ~30% through the cycle is morning light.
+        worldAge=DAY_LENGTH*0.30;
+        blockInventory.clear(); blockInventory.set(BLOCK.DIRT,16); blockInventory.set(BLOCK.PLANKS,16);
+        itemInventory.clear(); foodCount=0;
+      }
+      player.vel.set(0,0,0);
+      worldStarted=true;
+      generateWorld();
+      const status=document.getElementById('status-msg');
+      if(status) status.textContent=saved ? 'Loaded saved world. Generating nearby chunks…' : `Created seed ${worldSeed}. Generating nearby chunks…`;
+      const nameInput=document.getElementById('world-name'), seedInput=document.getElementById('world-seed');
+      if(nameInput) nameInput.value=worldName; if(seedInput) seedInput.value=String(worldSeed);
+      setGameMode(gameMode);
+      updateHotbarCounts();
+      playButton.textContent='RESUME';
+      showGame();
+      scheduleWorldSave();
+      refreshSavedWorldMenu();
     }
 
     // Living mobs: passive Minecraft-style animals with procedural textured skins
@@ -1554,7 +1764,7 @@
       const ck=chunkKey(cx,cz); if(animalSpawned.has(ck)) return; animalSpawned.add(ck);
       const species=['chicken','pig','cow','sheep','rabbit'];
       const count=4+Math.floor(hash2(cx,cz,91)*3);
-      for(let i=0;i<count && animals.length<54;i++) {
+      for(let i=0;i<count && animals.length<18;i++) {
         const x=cx*CHUNK_SIZE+2+Math.floor(hash2(cx*13+i,cz,21)*12);
         const z=cz*CHUNK_SIZE+2+Math.floor(hash2(cx,cz*17+i,22)*12);
         if(Math.abs(x)<5 && Math.abs(z)<5) continue;
@@ -1660,7 +1870,7 @@
           const oldH=terrainHeight(Math.floor(x),Math.floor(z));
           const newH=terrainHeight(Math.floor(nx),Math.floor(nz));
           const blocked=newH<=WATER_LEVEL || Math.abs(newH-oldH)>1 || isSolid(Math.floor(nx),newH+1,Math.floor(nz));
-          if(!blocked && Math.abs(nx)<HALF_WORLD-2 && Math.abs(nz)<HALF_WORLD-2) {
+          if(!blocked) {
             a.group.position.x=nx; a.group.position.z=nz;
             a.group.position.y=newH+1;
             const wanted=Math.atan2(vx,vz);
@@ -1781,9 +1991,9 @@
 
     function spawnFishesNear(cx, cz) {
       const ck = chunkKey(cx, cz);
-      if (fishSpawned.has(ck) || fishes.length >= 28) return;
+      if (fishSpawned.has(ck) || fishes.length >= 8) return;
       fishSpawned.add(ck);
-      for (let i = 0; i < 4 && fishes.length < 28; i++) {
+      for (let i = 0; i < 4 && fishes.length < 8; i++) {
         const x = cx * CHUNK_SIZE + 2 + Math.floor(hash2(cx * 7 + i, cz, 301) * 12);
         const z = cz * CHUNK_SIZE + 2 + Math.floor(hash2(cx, cz * 11 + i, 302) * 12);
         const h = terrainHeight(x, z);
@@ -1829,9 +2039,9 @@
     }
 
     // --- 5. PLAYER STATE, CONTROLS & PHYSICS ---
-    const spawnX = Math.floor((Math.random() - 0.5) * 18);
-    const spawnZ = Math.floor((Math.random() - 0.5) * 18);
-    const spawnHeight = Math.max(terrainHeight(spawnX, spawnZ), WATER_LEVEL) + 2.5;
+    let spawnX = 0;
+    let spawnZ = 0;
+    let spawnHeight = Math.max(terrainHeight(spawnX, spawnZ), WATER_LEVEL) + 2.5;
     const player = {
       pos: new THREE.Vector3(spawnX + 0.5, spawnHeight, spawnZ + 0.5),
       vel: new THREE.Vector3(0, 0, 0),
@@ -1850,8 +2060,20 @@
     const survivalModeButton = document.getElementById('survival-mode');
     const creativeModeButton = document.getElementById('creative-mode');
     const survivalStats = document.getElementById('survival-stats');
-    survivalModeButton.addEventListener('click', () => { gameMode='survival'; isFlying=false; survivalModeButton.classList.add('active-mode'); creativeModeButton.classList.remove('active-mode'); });
-    creativeModeButton.addEventListener('click', () => { gameMode='creative'; isFlying=false; creativeModeButton.classList.add('active-mode'); survivalModeButton.classList.remove('active-mode'); });
+    function setGameMode(mode) {
+      gameMode = mode === 'creative' ? 'creative' : 'survival';
+      isFlying = false;
+      survivalModeButton.classList.toggle('active-mode', gameMode === 'survival');
+      creativeModeButton.classList.toggle('active-mode', gameMode === 'creative');
+      survivalModeButton.setAttribute('aria-pressed', String(gameMode === 'survival'));
+      creativeModeButton.setAttribute('aria-pressed', String(gameMode === 'creative'));
+      if (gameMode === 'survival') selectSlot(1);
+      updateHotbarCounts();
+    }
+    survivalModeButton.type = 'button';
+    creativeModeButton.type = 'button';
+    survivalModeButton.addEventListener('click', (event) => { event.preventDefault(); setGameMode('survival'); });
+    creativeModeButton.addEventListener('click', (event) => { event.preventDefault(); setGameMode('creative'); });
     const crosshair = document.getElementById('crosshair');
     const hotbarContainer = document.getElementById('hotbar-container');
     const hotbarEl = document.getElementById('hotbar');
@@ -1883,6 +2105,23 @@
           selectSlot(index);
         });
         hotbarEl.appendChild(slot);
+      });
+      // Dirt is the first practical Survival building block; Creative starts on Grass.
+      selectSlot(gameMode === 'survival' ? 1 : 0);
+      updateHotbarCounts();
+    }
+
+    function updateHotbarCounts() {
+      if (!hotbarEl) return;
+      hotbarEl.querySelectorAll('.hotbar-slot').forEach((slot, index) => {
+        let count = slot.querySelector('.stack-count');
+        if (!count) {
+          count = document.createElement('span');
+          count.className = 'stack-count absolute bottom-0 right-0.5 text-[7px] leading-none font-bold text-white drop-shadow pointer-events-none';
+          slot.appendChild(count);
+        }
+        const item = HOTBAR_BLOCKS[index];
+        count.textContent = gameMode === 'survival' ? (blockCount(item.id) || '') : '';
       });
     }
 
@@ -1929,7 +2168,67 @@
       playButton.textContent = 'RESUME';
     }
 
-    playButton.addEventListener('click', showGame);
+    playButton.addEventListener('click', async (event) => {
+      event.preventDefault();
+      if (playButton.disabled) return;
+      playButton.disabled = true;
+      const previousLabel = playButton.textContent;
+      try {
+        if (!worldStarted) await startSelectedWorld();
+        else showGame();
+      } catch (error) {
+        console.error('BlockBound could not start the selected world:', error);
+        const status = document.getElementById('status-msg');
+        if (status) status.textContent = 'World could not start. Please try again or choose a new world.';
+        playButton.textContent = previousLabel || 'CREATE WORLD';
+      } finally {
+        playButton.disabled = false;
+      }
+    });
+    document.getElementById('new-world')?.addEventListener('click', () => {
+      worldStarted=false; playButton.textContent='CREATE WORLD';
+      const seedField=document.getElementById('world-seed'); if(seedField) seedField.value='';
+      const status=document.getElementById('status-msg'); if(status) status.textContent='Choose a name and seed for your new world.';
+    });
+    document.getElementById('load-last-world')?.addEventListener('click', async () => {
+      let lastId=null; try { lastId=localStorage.getItem('BlockBoundLastWorld'); } catch (_) {}
+      const saved=lastId ? await readSavedWorld(lastId) : null;
+      if (!saved) { const status=document.getElementById('status-msg'); if(status) status.textContent='No saved BlockBound world found on this device yet.'; return; }
+      const nameField=document.getElementById('world-name'), seedField=document.getElementById('world-seed');
+      if(nameField) nameField.value=saved.name || 'My World'; if(seedField) seedField.value=String(saved.seed);
+      worldStarted=false; await startSelectedWorld(lastId);
+    });
+    document.getElementById('load-selected-world')?.addEventListener('click', async () => {
+      const select=document.getElementById('saved-world-select'); const id=select?.value;
+      if(!id){ const status=document.getElementById('status-msg'); if(status) status.textContent='Choose a saved world first.'; return; }
+      const saved=await readSavedWorld(id);
+      if(!saved){ const status=document.getElementById('status-msg'); if(status) status.textContent='That saved world could not be found.'; await refreshSavedWorldMenu(); return; }
+      const nameField=document.getElementById('world-name'), seedField=document.getElementById('world-seed');
+      if(nameField) nameField.value=saved.name || 'My World'; if(seedField) seedField.value=String(saved.seed);
+      worldStarted=false; await startSelectedWorld(id);
+    });
+    document.getElementById('export-world')?.addEventListener('click', async () => {
+      const id=worldStarted?worldId:document.getElementById('saved-world-select')?.value;
+      const saved=id?await readSavedWorld(id):null;
+      if(!saved){ const status=document.getElementById('status-msg'); if(status) status.textContent='Save or select a world before exporting.'; return; }
+      const blob=new Blob([JSON.stringify(saved)],{type:'application/json'});
+      const url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url;
+      a.download=`BlockBound-${(saved.name||'world').replace(/[^a-z0-9-_]/gi,'_')}.json`; a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    });
+    document.getElementById('import-world-file')?.addEventListener('change', async (event) => {
+      const file=event.target.files?.[0]; if(!file) return;
+      try {
+        const data=JSON.parse(await file.text());
+        if(!data || typeof data!=='object' || !data.seed || !Array.isArray(data.edits) || !data.player) throw new Error('Invalid world file');
+        data.id=`${String(data.name||'Imported').toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${data.seed}-import-${Date.now()}`;
+        const db=await openWorldDB(); if(!db) throw new Error('Local database unavailable');
+        await new Promise((resolve,reject)=>{const tx=db.transaction('worlds','readwrite');tx.objectStore('worlds').put(data);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+        const status=document.getElementById('status-msg'); if(status) status.textContent='World imported. Select it from Saved Worlds.';
+        await refreshSavedWorldMenu();
+      } catch(error) { const status=document.getElementById('status-msg'); if(status) status.textContent='Could not import that world file.'; }
+      event.target.value='';
+    });
 
     document.addEventListener('keydown', (e) => {
       if (e.code === 'Escape') {
@@ -1944,7 +2243,7 @@
       if (controlledKeys.includes(e.code)) e.preventDefault();
 
       if (inventoryOpen) {
-        if (e.code === 'KeyI') closeInventory();
+        if (e.code === 'Digit3') closeInventory();
         return;
       }
 
@@ -1958,7 +2257,7 @@
         return;
       }
 
-      if (e.repeat && ['Digit1', 'Digit7', 'Digit8', 'Enter', 'KeyI'].includes(e.code)) return;
+      if (e.repeat && ['Digit1', 'Digit7', 'Digit8', 'Enter', 'Digit3'].includes(e.code)) return;
 
       if (e.code === 'Digit1') {
         breakTargetBlock();
@@ -1978,7 +2277,7 @@
           player.onGround = false;
         }
         lastJumpTap = tapNow;
-      } else if (e.code === 'KeyI') {
+      } else if (e.code === 'Digit3') {
         openInventory();
       } else if (e.code === 'Enter') {
         if (!attackAimedMob()) placeTargetBlock();
@@ -2023,6 +2322,10 @@
             </button>
           `).join('')}
         `).join('')}
+        <div class="col-span-2 pixel-font text-[6px] text-emerald-300 py-1 border-t border-slate-700 mt-1">CRAFTING</div>
+        <div class="col-span-2 grid grid-cols-2 gap-1">
+          ${CRAFT_RECIPES.map((recipe, index) => `<button type="button" data-craft="${index}" class="rounded border border-emerald-800 bg-slate-800 p-1 text-left hover:bg-slate-700"><span class="block text-amber-200">${recipe.label}</span><span class="block text-slate-400">${recipe.costLabel} → ${recipe.outputLabel}</span></button>`).join('')}
+        </div>
       `;
       inventoryItems.querySelectorAll('button[data-block-id]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -2035,7 +2338,15 @@
           selectedLabel.textContent = btn.dataset.extraItem;
           closeInventory();
           const status = document.getElementById('status-msg');
-          if (status) status.textContent = `${btn.dataset.extraItem} is in the catalogue; its game mechanics are not implemented yet.`;
+          if (status) status.textContent = `${btn.dataset.extraItem} is catalogue-only for now; use the Crafting recipes below for functional items.`;
+        });
+      });
+      inventoryItems.querySelectorAll('button[data-craft]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const result = craftRecipe(Number(btn.dataset.craft));
+          const status = document.getElementById('status-msg');
+          if (status) status.textContent = result.message;
+          if (result.ok) openInventory();
         });
       });
       inventoryPanel.classList.remove('hidden');
@@ -2057,16 +2368,16 @@
     let raycastRefreshCounter = 0;
     let raycastFrameCounter = 0;
 
-    function updateRaycast() {
+    function updateRaycast(force = false) {
       if (!isLocked) {
         currentHit = null;
         highlightMesh.visible = false;
         return;
       }
-      if ((raycastFrameCounter++ % 2) !== 0) return; // Raycast at 30Hz; saves CPU on low-end laptops
-      if ((raycastRefreshCounter++ % 6) === 0) {
+      if (!force && (raycastFrameCounter++ % 2) !== 0) return; // Raycast at 30Hz; force-refresh for block actions
+      if (force || (raycastRefreshCounter++ % 6) === 0) {
         const px = camera.position.x, py = camera.position.y, pz = camera.position.z;
-        const maxDistSq = 11 * 11;
+        const maxDistSq = 8 * 8;
         nearbyRaycastMeshes = interactableMeshes.filter(mesh => {
           const dx = mesh.position.x - px;
           const dy = mesh.position.y - py;
@@ -2120,15 +2431,42 @@
     }
 
     // Survival inventory: placeable blocks and collected non-block items are tracked separately.
-    const blockInventory = new Map();
+    // Small starter stack means Survival can place blocks immediately.
+    const blockInventory = new Map([[BLOCK.DIRT, 16], [BLOCK.PLANKS, 16]]);
     const itemInventory = new Map();
     function blockCount(id) { return blockInventory.get(id) || 0; }
     function itemCount(name) { return itemInventory.get(name) || 0; }
     function giveBlock(id, amount = 1) {
       blockInventory.set(id, blockCount(id) + amount);
+      updateHotbarCounts();
     }
     function giveItem(name, amount = 1) {
       itemInventory.set(name, itemCount(name) + amount);
+      updateHotbarCounts();
+    }
+    const CRAFT_RECIPES = [
+      { label:'Oak planks', costLabel:'1 Oak Log', outputLabel:'4 Oak Planks', costs:[{kind:'block',id:BLOCK.WOOD,count:1}], output:{kind:'block',id:BLOCK.PLANKS,count:4} },
+      { label:'Sticks', costLabel:'2 Oak Planks', outputLabel:'4 Sticks', costs:[{kind:'block',id:BLOCK.PLANKS,count:2}], output:{kind:'item',name:'Stick',count:4} },
+      { label:'Crafting table', costLabel:'4 Oak Planks', outputLabel:'1 Crafting Table', costs:[{kind:'block',id:BLOCK.PLANKS,count:4}], output:{kind:'item',name:'Crafting Table',count:1} },
+      { label:'Wooden pickaxe', costLabel:'3 Planks + 2 Sticks', outputLabel:'1 Wooden Pickaxe', costs:[{kind:'block',id:BLOCK.PLANKS,count:3},{kind:'item',name:'Stick',count:2}], output:{kind:'item',name:'Wooden Pickaxe',count:1} },
+      { label:'Wooden sword', costLabel:'2 Planks + 1 Stick', outputLabel:'1 Wooden Sword', costs:[{kind:'block',id:BLOCK.PLANKS,count:2},{kind:'item',name:'Stick',count:1}], output:{kind:'item',name:'Wooden Sword',count:1} },
+      { label:'Furnace', costLabel:'8 Cobblestone', outputLabel:'1 Furnace', costs:[{kind:'block',id:BLOCK.COBBLESTONE,count:8}], output:{kind:'item',name:'Furnace',count:1} }
+    ];
+    function craftRecipe(index) {
+      const recipe=CRAFT_RECIPES[index];
+      if(!recipe) return {ok:false,message:'Unknown recipe.'};
+      if(gameMode==='creative') { if(recipe.output.kind==='block') giveBlock(recipe.output.id,recipe.output.count); else giveItem(recipe.output.name,recipe.output.count); return {ok:true,message:`Crafted ${recipe.outputLabel}.`}; }
+      for(const cost of recipe.costs){
+        const have=cost.kind==='block'?blockCount(cost.id):itemCount(cost.name);
+        if(have<cost.count) return {ok:false,message:`Not enough materials for ${recipe.label}.`};
+      }
+      for(const cost of recipe.costs){
+        if(cost.kind==='block') blockInventory.set(cost.id,blockCount(cost.id)-cost.count);
+        else itemInventory.set(cost.name,itemCount(cost.name)-cost.count);
+      }
+      if(recipe.output.kind==='block') giveBlock(recipe.output.id,recipe.output.count); else giveItem(recipe.output.name,recipe.output.count);
+      updateHotbarCounts(); scheduleWorldSave();
+      return {ok:true,message:`Crafted ${recipe.outputLabel}.`};
     }
     function getBlockDrop(type) {
       // A simple, beginner-friendly survival drop table. Tool-tier requirements
@@ -2146,7 +2484,12 @@
       return { block: type, amount: 1 };
     }
     function breakTargetBlock() {
-      if (!currentHit) return;
+      updateRaycast(true);
+      if (!currentHit) {
+        const status = document.getElementById('status-msg');
+        if (status) status.textContent = 'Aim at a block, then press 1 to mine it.';
+        return;
+      }
       const { x, y, z, type } = currentHit.object.userData;
       if (type === BLOCK.BEDROCK) {
         const status = document.getElementById('status-msg');
@@ -2162,7 +2505,7 @@
           : drop?.item;
         const status = document.getElementById('status-msg');
         if (status) status.textContent = drop
-          ? `Collected ${drop.amount} ${droppedName}${drop.amount > 1 ? 's' : ''}. Press I to view inventory.`
+          ? `Collected ${drop.amount} ${droppedName}${drop.amount > 1 ? 's' : ''}. Press 3 to view inventory.`
           : 'Nothing dropped this time.';
       }
       setVoxel(x, y, z, BLOCK.AIR);
@@ -2197,20 +2540,43 @@
     }
 
     function placeTargetBlock() {
-      if (!currentHit) return;
-      const { x, y, z } = currentHit.object.userData;
-      const normal = currentHit.face.normal;
-      const nx = x + Math.round(normal.x);
-      const ny = y + Math.round(normal.y);
-      const nz = z + Math.round(normal.z);
-
-      if (equippedBlockId === BLOCK.TALL_GRASS || !playerIntersectsBlock(nx, ny, nz)) {
-        if (gameMode === 'survival') {
-          if (blockCount(equippedBlockId) <= 0) return;
-          blockInventory.set(equippedBlockId, blockCount(equippedBlockId) - 1);
-        }
-        setVoxel(nx, ny, nz, equippedBlockId);
+      // Refresh the crosshair target immediately; the visual raycast is throttled for performance.
+      updateRaycast(true);
+      if (!currentHit || !currentHit.object || !currentHit.object.userData) {
+        const status = document.getElementById('status-msg');
+        if (status) status.textContent = 'Aim at the side of a block, then press ENTER to place.';
+        return;
       }
+      const { x, y, z } = currentHit.object.userData;
+      // Convert the hit face normal into world-space (important for crossed grass meshes).
+      const worldNormal = currentHit.face.normal.clone().transformDirection(currentHit.object.matrixWorld);
+      const nx = x + Math.round(worldNormal.x);
+      const ny = y + Math.round(worldNormal.y);
+      const nz = z + Math.round(worldNormal.z);
+      const status = document.getElementById('status-msg');
+
+      if (getVoxel(nx, ny, nz) !== BLOCK.AIR) {
+        if (status) status.textContent = 'That space is already occupied.';
+        return;
+      }
+      if (equippedBlockId !== BLOCK.TALL_GRASS && playerIntersectsBlock(nx, ny, nz)) {
+        if (status) status.textContent = 'You cannot place a block inside yourself.';
+        return;
+      }
+      if (gameMode === 'survival' && blockCount(equippedBlockId) <= 0) {
+        if (status) status.textContent = 'No blocks of this type. Mine blocks or choose Dirt / Oak Planks.';
+        return;
+      }
+
+      setVoxel(nx, ny, nz, equippedBlockId);
+      if (gameMode === 'survival') {
+        blockInventory.set(equippedBlockId, Math.max(0, blockCount(equippedBlockId) - 1));
+        updateHotbarCounts();
+      }
+      if (status) status.textContent = `Placed ${ALL_BLOCKS.find(b => b.id === equippedBlockId)?.name || 'block'}.`;
+      // Keep the target fresh after placement so the next action works immediately.
+      currentHit = null;
+      highlightMesh.visible = false;
     }
 
     // --- 7. COLLISION DETECTION ---
@@ -2310,12 +2676,14 @@
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 0.65));
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
     let lastTime = performance.now();
     const skyDayColor = new THREE.Color(0x87ceeb);
     const skyNightColor = new THREE.Color(0x101a36);
+    let lastHeartDisplay = null, lastMetaDisplay = null;
     function updateWorldClock(dt, now) {
       worldAge += dt * 1000;
       const phase = (worldAge % DAY_LENGTH) / DAY_LENGTH;
@@ -2329,17 +2697,35 @@
       sunLight.position.set(Math.cos(angle)*30, Math.sin(angle)*35, 12);
       if (gameMode === 'survival' && isLocked) {
         hungerTick += dt;
-        if (hungerTick >= 45) { hungerTick = 0; hunger = Math.max(0, hunger - 1); }
+        if (hungerTick >= 55) { hungerTick = 0; hunger = Math.max(0, hunger - 1); }
         if (hunger === 0) { health = Math.max(0, health - dt * 0.35); }
+        else if (hunger >= 18 && health < MAX_HEALTH) { health = Math.min(MAX_HEALTH, health + dt * 0.12); }
         if (health <= 0) {
-          health = 30; hunger = 16;
+          health = MAX_HEALTH; hunger = 16;
           player.pos.set(spawnX + 0.5, Math.max(terrainHeight(spawnX,spawnZ), WATER_LEVEL)+2.5, spawnZ + 0.5);
           player.vel.set(0,0,0);
         }
-      } else if (gameMode === 'creative') { health = 30; hunger = 20; }
+      } else if (gameMode === 'creative') { health = MAX_HEALTH; hunger = 20; }
       const day = Math.floor(worldAge / DAY_LENGTH) + 1;
-      survivalStats.textContent = gameMode === 'creative' ? `CREATIVE  ·  ☀ Day ${day}` : `❤ ${Math.ceil(health)}/30　🍗 ${hunger}/20　${daylight < 0.25 ? '☾ Night' : '☀ Day'} ${day}`;
+      const heartRow = document.getElementById('heart-row');
+      const survivalMeta = document.getElementById('survival-meta');
+      const fullHearts = Math.max(0, Math.min(5, Math.floor(health / 2)));
+      const halfHeart = health > 0 && health < MAX_HEALTH && (health % 2) >= 0.5;
+      const heartDisplay = `${fullHearts}-${halfHeart ? 1 : 0}`;
+      const metaDisplay = `🍗 ${hunger}/20　${daylight < 0.25 ? '☾ Night' : '☀ Day'} ${day}`;
+      // Only touch the DOM when displayed values change (not 60 times per second).
+      if (heartRow && heartDisplay !== lastHeartDisplay) {
+        heartRow.innerHTML = Array.from({length: 5}, (_, i) => `<span class="${i < fullHearts ? 'heart-full' : (i === fullHearts && halfHeart ? 'heart-half' : 'heart-empty')}">${i < fullHearts ? '♥' : (i === fullHearts && halfHeart ? '♥' : '♡')}</span>`).join('');
+        heartRow.setAttribute('aria-label', `Health: ${Math.ceil(health)}/10`);
+        lastHeartDisplay = heartDisplay;
+      }
+      if (survivalMeta && metaDisplay !== lastMetaDisplay) {
+        survivalMeta.textContent = metaDisplay;
+        lastMetaDisplay = metaDisplay;
+      }
     }
+    let mobUpdateAccumulator = 0;
+    let stateSaveAccumulator = 0;
     function animate(now) {
       requestAnimationFrame(animate);
       const dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -2347,16 +2733,28 @@
 
       updateWorldClock(dt, now);
       updatePhysics(dt);
-      updateChunks();
-      updateAnimals(dt, now);
-      updateFishes(dt, now);
+      stateSaveAccumulator += dt;
+      if (worldStarted && stateSaveAccumulator >= 5) { stateSaveAccumulator = 0; scheduleWorldSave(); }
+      if (worldStarted) {
+        updateChunks();
+        processChunkQueue();
+      }
+      // Animal and fish AI do not need to run at display refresh rate.
+      mobUpdateAccumulator += dt;
+      if (mobUpdateAccumulator >= 0.1) {
+        const mobDt = Math.min(mobUpdateAccumulator, 0.2);
+        mobUpdateAccumulator = 0;
+        updateAnimals(mobDt, now);
+        updateFishes(mobDt, now);
+      }
       updateRaycast();
       renderer.render(scene, camera);
     }
 
+    window.addEventListener('pagehide', () => { if (worldStarted) writeSavedWorld(); });
     window.onload = function () {
       initHotbar();
-      generateWorld();
+      refreshSavedWorldMenu();
       animate(performance.now());
     };
   </script>

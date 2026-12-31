@@ -190,12 +190,12 @@
 
       <div class="grid grid-cols-2 gap-x-1.5 gap-y-0.5 text-left text-[6px] leading-tight bg-slate-950/70 border border-slate-800 rounded p-1.5 text-slate-200">
         <div><span class="text-amber-300 font-bold">Arrows</span> — Move (2x ↑ sprint)</div>
-        <div><span class="text-amber-300 font-bold">ENTER</span> — Place / hit</div>
-        <div><span class="text-amber-300 font-bold">1</span> — Mine block / collect drops</div>
+        <div><span class="text-amber-300 font-bold">ENTER</span> — Place blocks</div>
+        <div><span class="text-amber-300 font-bold">1</span> — Attack animals / break blocks</div>
         <div><span class="text-amber-300 font-bold">2 / 5</span> — Cam up/down</div>
-        <div><span class="text-amber-300 font-bold">4 / 6</span> — Turn left/right</div>
+        <div><span class="text-amber-300 font-bold">4 / 8</span> — Camera left/right</div>
         <div><span class="text-amber-300 font-bold">0</span> — Jump (double-tap to fly in Creative)</div>
-        <div><span class="text-amber-300 font-bold">7 / 8</span> — Hotbar L/R</div>
+        
         <div><span class="text-amber-300 font-bold">SPACE / SHIFT</span> — Fly up/down (Creative)</div>
         <div><span class="text-amber-300 font-bold">3</span> — Inventory</div>
         <div class="col-span-2 text-center text-emerald-200 pt-0.5">Mobs: chickens, pigs, cows, sheep, rabbits</div>
@@ -927,7 +927,9 @@
         [BLOCK.SNOW]: makeMat(canvases.snow),
         [BLOCK.WATER]: makeMat(canvases.water, {
           transparent: true,
-          opacity: 0.72
+          opacity: 0.38,
+          depthWrite: false,
+          color: 0xb9e8ff
         }),
         [BLOCK.PLANKS]: makeMat(canvases.planks),
         [BLOCK.BRICK]: makeMat(canvases.brick),
@@ -1035,8 +1037,10 @@
 
     // --- 3. SCENE, CAMERA, RENDERER, LIGHTING ---
     const canvasEl = document.getElementById('game-canvas');
-    const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 0.65)); // Lower pixel workload for low-end integrated GPUs
+    const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: false, powerPreference: 'low-power' });
+    // Low-end integrated-GPU profile: render at a modest internal resolution.
+    const GAME_PIXEL_RATIO = 0.55;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, GAME_PIXEL_RATIO));
     renderer.setSize(window.innerWidth, window.innerHeight);
 
     const scene = new THREE.Scene();
@@ -1951,10 +1955,14 @@
     const fishes = [];
     const fishSpawned = new Set();
     const FISH_SPECIES = [
-      { name: 'clownfish', body: 0xff7b29, stripe: 0xffffff, fin: 0x222222, scale: 0.9 },
-      { name: 'bluetang', body: 0x1d4ed8, stripe: 0x0f172a, fin: 0xfacc15, scale: 1.0 },
-      { name: 'salmon', body: 0xd96c5a, stripe: 0x9fa8a3, fin: 0x5c7a6b, scale: 1.2 },
-      { name: 'cod', body: 0xb99d73, stripe: 0x7c6343, fin: 0x6b563a, scale: 1.05 }
+      { name: 'clownfish', body: 0xff873d, stripe: 0xffffff, fin: 0x29313b, scale: 0.88 },
+      { name: 'blue tang', body: 0x2879e8, stripe: 0x102c65, fin: 0xffd447, scale: 1.0 },
+      { name: 'salmon', body: 0xe47d72, stripe: 0xf3c4b6, fin: 0x9a554e, scale: 1.12 },
+      { name: 'cod', body: 0xb9a47d, stripe: 0x806b4c, fin: 0x6e604a, scale: 1.05 },
+      { name: 'goldfish', body: 0xffad24, stripe: 0xffdf83, fin: 0xe87919, scale: 0.82 },
+      { name: 'pufferfish', body: 0xe9cf55, stripe: 0x987d2e, fin: 0xd6a832, scale: 0.9 },
+      { name: 'angelfish', body: 0xd8d9e5, stripe: 0x34415d, fin: 0xf4f0d8, scale: 1.0 },
+      { name: 'parrotfish', body: 0x27b99a, stripe: 0xeee66a, fin: 0xf06b9b, scale: 1.08 }
     ];
 
     function makeFish(x, y, z, species) {
@@ -1963,37 +1971,39 @@
       const bodyMat = new THREE.MeshLambertMaterial({ color: species.body });
       const stripeMat = new THREE.MeshLambertMaterial({ color: species.stripe });
       const finMat = new THREE.MeshLambertMaterial({ color: species.fin });
-
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.18 * s, 0.22 * s, 0.48 * s), bodyMat);
+      // Rounded body and small fins give each fish a softer, less blocky silhouette.
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.19 * s, 10, 7), bodyMat);
+      body.scale.set(0.82, 0.72, 1.45);
       group.add(body);
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.2 * s, 0.23 * s, 0.08 * s), stripeMat);
-      stripe.position.z = 0.04 * s;
+      const stripe = new THREE.Mesh(new THREE.SphereGeometry(0.192 * s, 8, 6), stripeMat);
+      stripe.scale.set(0.83, 0.73, 0.22);
+      stripe.position.z = 0.12 * s;
       group.add(stripe);
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.05 * s, 0.24 * s, 0.22 * s), finMat);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14 * s, 0.28 * s, 4), finMat);
+      tail.rotation.x = Math.PI / 2;
       tail.position.z = -0.34 * s;
       group.add(tail);
-      const topFin = new THREE.Mesh(new THREE.BoxGeometry(0.04 * s, 0.1 * s, 0.2 * s), finMat);
-      topFin.position.set(0, 0.15 * s, 0);
+      const topFin = new THREE.Mesh(new THREE.ConeGeometry(0.075 * s, 0.18 * s, 4), finMat);
+      topFin.rotation.x = -Math.PI / 2;
+      topFin.position.set(0, 0.13 * s, -0.02 * s);
       group.add(topFin);
-
+      const sideFin = new THREE.Mesh(new THREE.ConeGeometry(0.055 * s, 0.16 * s, 4), finMat);
+      sideFin.rotation.z = Math.PI / 2;
+      sideFin.position.set(0.13 * s, -0.01 * s, 0.02 * s);
+      group.add(sideFin);
       group.position.set(x, y, z);
       scene.add(group);
       const angle = Math.random() * Math.PI * 2;
-      fishes.push({
-        group, tail,
-        vx: Math.sin(angle), vz: Math.cos(angle),
-        speed: 1.1 + Math.random() * 0.9,
-        phase: Math.random() * Math.PI * 2,
-        turnTimer: 1.5 + Math.random() * 3.0,
-        baseY: y
-      });
+      fishes.push({ group, tail, vx: Math.sin(angle), vz: Math.cos(angle),
+        speed: 0.65 + Math.random() * 0.55, phase: Math.random() * Math.PI * 2,
+        turnTimer: 1.5 + Math.random() * 3.0, baseY: y });
     }
 
     function spawnFishesNear(cx, cz) {
       const ck = chunkKey(cx, cz);
-      if (fishSpawned.has(ck) || fishes.length >= 8) return;
+      if (fishSpawned.has(ck) || fishes.length >= 18) return;
       fishSpawned.add(ck);
-      for (let i = 0; i < 4 && fishes.length < 8; i++) {
+      for (let i = 0; i < 6 && fishes.length < 18; i++) {
         const x = cx * CHUNK_SIZE + 2 + Math.floor(hash2(cx * 7 + i, cz, 301) * 12);
         const z = cz * CHUNK_SIZE + 2 + Math.floor(hash2(cx, cz * 11 + i, 302) * 12);
         const h = terrainHeight(x, z);
@@ -2239,7 +2249,7 @@
       }
 
       if (!isLocked) return;
-      const controlledKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Digit2', 'Digit4', 'Digit5', 'Digit6', 'Space', 'ShiftLeft', 'ShiftRight'];
+      const controlledKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Digit2', 'Digit4', 'Digit5', 'Digit8', 'Space', 'ShiftLeft', 'ShiftRight'];
       if (controlledKeys.includes(e.code)) e.preventDefault();
 
       if (inventoryOpen) {
@@ -2260,11 +2270,7 @@
       if (e.repeat && ['Digit1', 'Digit7', 'Digit8', 'Enter', 'Digit3'].includes(e.code)) return;
 
       if (e.code === 'Digit1') {
-        breakTargetBlock();
-      } else if (e.code === 'Digit7') {
-        selectSlot(selectedSlot - 1);
-      } else if (e.code === 'Digit8') {
-        selectSlot(selectedSlot + 1);
+        if (!attackAimedMob()) breakTargetBlock();
       } else if (e.code === 'Digit0') {
         const tapNow = performance.now();
         if (gameMode === 'creative' && tapNow - lastJumpTap < 420) {
@@ -2280,7 +2286,7 @@
       } else if (e.code === 'Digit3') {
         openInventory();
       } else if (e.code === 'Enter') {
-        if (!attackAimedMob()) placeTargetBlock();
+        placeTargetBlock();
       }
     });
 
@@ -2322,7 +2328,7 @@
             </button>
           `).join('')}
         `).join('')}
-        <div class="col-span-2 pixel-font text-[6px] text-emerald-300 py-1 border-t border-slate-700 mt-1">CRAFTING</div>
+        <div class="col-span-2 pixel-font text-[6px] text-emerald-300 py-1 border-t border-slate-700 mt-1">CRAFTING RECIPES · SURVIVAL</div>
         <div class="col-span-2 grid grid-cols-2 gap-1">
           ${CRAFT_RECIPES.map((recipe, index) => `<button type="button" data-craft="${index}" class="rounded border border-emerald-800 bg-slate-800 p-1 text-left hover:bg-slate-700"><span class="block text-amber-200">${recipe.label}</span><span class="block text-slate-400">${recipe.costLabel} → ${recipe.outputLabel}</span></button>`).join('')}
         </div>
@@ -2445,12 +2451,43 @@
       updateHotbarCounts();
     }
     const CRAFT_RECIPES = [
+      // Basic materials and workstations
       { label:'Oak planks', costLabel:'1 Oak Log', outputLabel:'4 Oak Planks', costs:[{kind:'block',id:BLOCK.WOOD,count:1}], output:{kind:'block',id:BLOCK.PLANKS,count:4} },
       { label:'Sticks', costLabel:'2 Oak Planks', outputLabel:'4 Sticks', costs:[{kind:'block',id:BLOCK.PLANKS,count:2}], output:{kind:'item',name:'Stick',count:4} },
       { label:'Crafting table', costLabel:'4 Oak Planks', outputLabel:'1 Crafting Table', costs:[{kind:'block',id:BLOCK.PLANKS,count:4}], output:{kind:'item',name:'Crafting Table',count:1} },
+      { label:'Furnace', costLabel:'8 Cobblestone', outputLabel:'1 Furnace', costs:[{kind:'block',id:BLOCK.COBBLESTONE,count:8}], output:{kind:'item',name:'Furnace',count:1} },
+      { label:'Chest', costLabel:'8 Oak Planks', outputLabel:'1 Chest', costs:[{kind:'block',id:BLOCK.PLANKS,count:8}], output:{kind:'item',name:'Chest',count:1} },
+      { label:'Torch', costLabel:'1 Coal + 1 Stick', outputLabel:'4 Torches', costs:[{kind:'item',name:'Coal',count:1},{kind:'item',name:'Stick',count:1}], output:{kind:'item',name:'Torch',count:4} },
+      { label:'Ladder', costLabel:'7 Sticks', outputLabel:'3 Ladders', costs:[{kind:'item',name:'Stick',count:7}], output:{kind:'item',name:'Ladder',count:3} },
+
+      // Wooden tools
       { label:'Wooden pickaxe', costLabel:'3 Planks + 2 Sticks', outputLabel:'1 Wooden Pickaxe', costs:[{kind:'block',id:BLOCK.PLANKS,count:3},{kind:'item',name:'Stick',count:2}], output:{kind:'item',name:'Wooden Pickaxe',count:1} },
+      { label:'Wooden axe', costLabel:'3 Planks + 2 Sticks', outputLabel:'1 Wooden Axe', costs:[{kind:'block',id:BLOCK.PLANKS,count:3},{kind:'item',name:'Stick',count:2}], output:{kind:'item',name:'Wooden Axe',count:1} },
+      { label:'Wooden shovel', costLabel:'1 Plank + 2 Sticks', outputLabel:'1 Wooden Shovel', costs:[{kind:'block',id:BLOCK.PLANKS,count:1},{kind:'item',name:'Stick',count:2}], output:{kind:'item',name:'Wooden Shovel',count:1} },
+      { label:'Wooden hoe', costLabel:'2 Planks + 2 Sticks', outputLabel:'1 Wooden Hoe', costs:[{kind:'block',id:BLOCK.PLANKS,count:2},{kind:'item',name:'Stick',count:2}], output:{kind:'item',name:'Wooden Hoe',count:1} },
       { label:'Wooden sword', costLabel:'2 Planks + 1 Stick', outputLabel:'1 Wooden Sword', costs:[{kind:'block',id:BLOCK.PLANKS,count:2},{kind:'item',name:'Stick',count:1}], output:{kind:'item',name:'Wooden Sword',count:1} },
-      { label:'Furnace', costLabel:'8 Cobblestone', outputLabel:'1 Furnace', costs:[{kind:'block',id:BLOCK.COBBLESTONE,count:8}], output:{kind:'item',name:'Furnace',count:1} }
+
+      // Stone tools and weapons
+      { label:'Stone pickaxe', costLabel:'3 Cobblestone + 2 Sticks', outputLabel:'1 Stone Pickaxe', costs:[{kind:'block',id:BLOCK.COBBLESTONE,count:3},{kind:'item',name:'Stick',count:2}], output:{kind:'item',name:'Stone Pickaxe',count:1} },
+      { label:'Stone axe', costLabel:'3 Cobblestone + 2 Sticks', outputLabel:'1 Stone Axe', costs:[{kind:'block',id:BLOCK.COBBLESTONE,count:3},{kind:'item',name:'Stick',count:2}], output:{kind:'item',name:'Stone Axe',count:1} },
+      { label:'Stone shovel', costLabel:'1 Cobblestone + 2 Sticks', outputLabel:'1 Stone Shovel', costs:[{kind:'block',id:BLOCK.COBBLESTONE,count:1},{kind:'item',name:'Stick',count:2}], output:{kind:'item',name:'Stone Shovel',count:1} },
+      { label:'Stone hoe', costLabel:'2 Cobblestone + 2 Sticks', outputLabel:'1 Stone Hoe', costs:[{kind:'block',id:BLOCK.COBBLESTONE,count:2},{kind:'item',name:'Stick',count:2}], output:{kind:'item',name:'Stone Hoe',count:1} },
+      { label:'Stone sword', costLabel:'2 Cobblestone + 1 Stick', outputLabel:'1 Stone Sword', costs:[{kind:'block',id:BLOCK.COBBLESTONE,count:2},{kind:'item',name:'Stick',count:1}], output:{kind:'item',name:'Stone Sword',count:1} },
+
+      // Iron and diamond equipment
+      { label:'Iron pickaxe', costLabel:'3 Iron Ingots + 2 Sticks', outputLabel:'1 Iron Pickaxe', costs:[{kind:'item',name:'Iron Ingot',count:3},{kind:'item',name:'Stick',count:2}], output:{kind:'item',name:'Iron Pickaxe',count:1} },
+      { label:'Iron sword', costLabel:'2 Iron Ingots + 1 Stick', outputLabel:'1 Iron Sword', costs:[{kind:'item',name:'Iron Ingot',count:2},{kind:'item',name:'Stick',count:1}], output:{kind:'item',name:'Iron Sword',count:1} },
+      { label:'Iron axe', costLabel:'3 Iron Ingots + 2 Sticks', outputLabel:'1 Iron Axe', costs:[{kind:'item',name:'Iron Ingot',count:3},{kind:'item',name:'Stick',count:2}], output:{kind:'item',name:'Iron Axe',count:1} },
+      { label:'Diamond pickaxe', costLabel:'3 Diamonds + 2 Sticks', outputLabel:'1 Diamond Pickaxe', costs:[{kind:'item',name:'Diamond',count:3},{kind:'item',name:'Stick',count:2}], output:{kind:'item',name:'Diamond Pickaxe',count:1} },
+      { label:'Diamond sword', costLabel:'2 Diamonds + 1 Stick', outputLabel:'1 Diamond Sword', costs:[{kind:'item',name:'Diamond',count:2},{kind:'item',name:'Stick',count:1}], output:{kind:'item',name:'Diamond Sword',count:1} },
+
+      // Combat, food and utility
+      { label:'Bow', costLabel:'3 Sticks + 3 String', outputLabel:'1 Bow', costs:[{kind:'item',name:'Stick',count:3},{kind:'item',name:'String',count:3}], output:{kind:'item',name:'Bow',count:1} },
+      { label:'Arrows', costLabel:'1 Flint + 1 Stick + 1 Feather', outputLabel:'4 Arrows', costs:[{kind:'item',name:'Flint',count:1},{kind:'item',name:'Stick',count:1},{kind:'item',name:'Feather',count:1}], output:{kind:'item',name:'Arrow',count:4} },
+      { label:'Shield', costLabel:'6 Oak Planks + 1 Iron Ingot', outputLabel:'1 Shield', costs:[{kind:'block',id:BLOCK.PLANKS,count:6},{kind:'item',name:'Iron Ingot',count:1}], output:{kind:'item',name:'Shield',count:1} },
+      { label:'Bread', costLabel:'3 Wheat', outputLabel:'1 Bread', costs:[{kind:'item',name:'Wheat',count:3}], output:{kind:'item',name:'Bread',count:1} },
+      { label:'Paper', costLabel:'3 Sugar Cane', outputLabel:'3 Paper', costs:[{kind:'item',name:'Sugar Cane',count:3}], output:{kind:'item',name:'Paper',count:3} },
+      { label:'Book', costLabel:'3 Paper + 1 Leather', outputLabel:'1 Book', costs:[{kind:'item',name:'Paper',count:3},{kind:'item',name:'Leather',count:1}], output:{kind:'item',name:'Book',count:1} }
     ];
     function craftRecipe(index) {
       const recipe=CRAFT_RECIPES[index];
@@ -2483,11 +2520,102 @@
       // Other currently-rendered blocks drop themselves.
       return { block: type, amount: 1 };
     }
+
+    // Short-lived debris cubes make block breaking visible without a costly
+    // full particle system. Survival drops are separate, collectible objects.
+    const breakParticles = [];
+    const breakParticleGeometry = new THREE.BoxGeometry(0.13, 0.13, 0.13);
+    function spawnBreakParticles(x, y, z, type) {
+      const material = blockMaterials[type];
+      if (!material) return;
+      for (let i = 0; i < 6; i++) {
+        const piece = new THREE.Mesh(breakParticleGeometry, material);
+        piece.position.set(x + 0.5 + (Math.random() - 0.5) * 0.72,
+                           y + 0.5 + (Math.random() - 0.5) * 0.72,
+                           z + 0.5 + (Math.random() - 0.5) * 0.72);
+        scene.add(piece);
+        breakParticles.push({
+          mesh: piece,
+          vx: (Math.random() - 0.5) * 2.8,
+          vy: 1.0 + Math.random() * 2.2,
+          vz: (Math.random() - 0.5) * 2.8,
+          spin: (Math.random() - 0.5) * 8,
+          age: 0,
+          life: 0.32 + Math.random() * 0.18
+        });
+      }
+    }
+    function updateBreakParticles(dt) {
+      for (let i = breakParticles.length - 1; i >= 0; i--) {
+        const p = breakParticles[i];
+        p.age += dt;
+        p.vy -= 12 * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.rotation.x += p.spin * dt;
+        p.mesh.rotation.y += p.spin * 0.7 * dt;
+        if (p.age >= p.life) {
+          scene.remove(p.mesh);
+          breakParticles.splice(i, 1);
+        }
+      }
+    }
+
+    // Physical Survival drops: tiny block items fall, settle, and are picked up
+    // when the player walks close enough. Creative mode never spawns these.
+    const droppedItems = [];
+    const dropGeometry = new THREE.BoxGeometry(0.28, 0.28, 0.28);
+    function spawnDroppedItem(x, y, z, type, drop) {
+      const visualType = drop.block !== undefined ? drop.block : type;
+      const material = blockMaterials[visualType] || blockMaterials[type];
+      if (!material) return;
+      for (let i = 0; i < Math.min(drop.amount || 1, 4); i++) {
+        const mesh = new THREE.Mesh(dropGeometry, material);
+        mesh.position.set(x + 0.5 + (Math.random() - 0.5) * 0.22, y + 0.55 + i * 0.08, z + 0.5 + (Math.random() - 0.5) * 0.22);
+        mesh.rotation.set(Math.random() * 0.4, Math.random() * Math.PI, Math.random() * 0.4);
+        scene.add(mesh);
+        droppedItems.push({ mesh, drop: { ...drop, amount: 1 }, velocityY: 1.4 + Math.random() * 0.7, age: 0, settled: false });
+      }
+    }
+    function updateDroppedItems(dt) {
+      for (let i = droppedItems.length - 1; i >= 0; i--) {
+        const item = droppedItems[i];
+        item.age += dt;
+        const pos = item.mesh.position;
+        if (!item.settled) {
+          item.velocityY -= 12 * dt;
+          pos.y += item.velocityY * dt;
+          const floorY = Math.floor(pos.y - 0.14);
+          if (isSolid(Math.floor(pos.x), floorY, Math.floor(pos.z))) {
+            pos.y = floorY + 1.14;
+            item.velocityY = 0;
+            item.settled = true;
+          }
+        } else {
+          item.mesh.rotation.y += dt * 0.7;
+        }
+        const dx = pos.x - player.pos.x;
+        const dy = pos.y - (player.pos.y + 0.55);
+        const dz = pos.z - player.pos.z;
+        if (item.age > 0.45 && dx * dx + dy * dy + dz * dz < 1.55 * 1.55) {
+          if (item.drop.block !== undefined) giveBlock(item.drop.block, 1);
+          if (item.drop.item) giveItem(item.drop.item, 1);
+          scene.remove(item.mesh);
+          droppedItems.splice(i, 1);
+        }
+        // Prevent abandoned drops from accumulating forever on older devices.
+        else if (item.age > 90) {
+          scene.remove(item.mesh);
+          droppedItems.splice(i, 1);
+        }
+      }
+    }
     function breakTargetBlock() {
       updateRaycast(true);
       if (!currentHit) {
         const status = document.getElementById('status-msg');
-        if (status) status.textContent = 'Aim at a block, then press 1 to mine it.';
+        if (status) status.textContent = 'Aim at a block, then press 1 to attack an animal or mine a block.';
         return;
       }
       const { x, y, z, type } = currentHit.object.userData;
@@ -2496,16 +2624,17 @@
         if (status) status.textContent = 'Bedrock cannot be broken.';
         return;
       }
+      // Show a brief break burst in both modes; only Survival creates loot.
+      spawnBreakParticles(x, y, z, type);
       if (gameMode === 'survival') {
         const drop = getBlockDrop(type);
-        if (drop?.block !== undefined) giveBlock(drop.block, drop.amount);
-        if (drop?.item) giveItem(drop.item, drop.amount);
+        if (drop) spawnDroppedItem(x, y, z, type, drop);
         const droppedName = drop?.block !== undefined
           ? (ALL_BLOCKS.find(b => b.id === drop.block)?.name || 'Block')
           : drop?.item;
         const status = document.getElementById('status-msg');
         if (status) status.textContent = drop
-          ? `Collected ${drop.amount} ${droppedName}${drop.amount > 1 ? 's' : ''}. Press 3 to view inventory.`
+          ? `${droppedName} dropped nearby — walk over it to collect.`
           : 'Nothing dropped this time.';
       }
       setVoxel(x, y, z, BLOCK.AIR);
@@ -2598,10 +2727,11 @@
       return false;
     }
 
+    let hudUpdateAccumulator = 0;
     function updatePhysics(dt) {
       const cameraTurnSpeed = 1.8;
       if (keys.has('Digit4')) player.yaw += cameraTurnSpeed * dt;
-      if (keys.has('Digit6')) player.yaw -= cameraTurnSpeed * dt;
+      if (keys.has('Digit8')) player.yaw -= cameraTurnSpeed * dt;
       if (keys.has('Digit2')) player.pitch += cameraTurnSpeed * dt;
       if (keys.has('Digit5')) player.pitch -= cameraTurnSpeed * dt;
       player.pitch = THREE.MathUtils.clamp(player.pitch, -Math.PI / 2 + 0.05, Math.PI / 2 - 0.05);
@@ -2668,15 +2798,19 @@
 
       camera.position.set(player.pos.x, player.pos.y + EYE_HEIGHT, player.pos.z);
 
-      coordsEl.textContent = `X: ${Math.floor(player.pos.x)}  Y: ${Math.floor(player.pos.y)}  Z: ${Math.floor(player.pos.z)}`;
-      if (biomeEl) biomeEl.textContent = `Biome: ${getBiome(Math.floor(player.pos.x), Math.floor(player.pos.z)).replace(/^./, c => c.toUpperCase())}`;
+      hudUpdateAccumulator += dt;
+      if (hudUpdateAccumulator >= 0.1) {
+        hudUpdateAccumulator = 0;
+        coordsEl.textContent = `X: ${Math.floor(player.pos.x)}  Y: ${Math.floor(player.pos.y)}  Z: ${Math.floor(player.pos.z)}`;
+        if (biomeEl) biomeEl.textContent = `Biome: ${getBiome(Math.floor(player.pos.x), Math.floor(player.pos.z)).replace(/^./, c => c.toUpperCase())}`;
+      }
     }
 
     // --- 8. RESIZE HANDLER & MAIN LOOP ---
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 0.65));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, GAME_PIXEL_RATIO));
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
@@ -2726,6 +2860,8 @@
     }
     let mobUpdateAccumulator = 0;
     let stateSaveAccumulator = 0;
+    let lastRenderTime = 0;
+    const MIN_RENDER_INTERVAL = 1000 / 30;
     function animate(now) {
       requestAnimationFrame(animate);
       const dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -2733,6 +2869,8 @@
 
       updateWorldClock(dt, now);
       updatePhysics(dt);
+      if (breakParticles.length) updateBreakParticles(dt);
+      if (gameMode === 'survival' && droppedItems.length) updateDroppedItems(dt);
       stateSaveAccumulator += dt;
       if (worldStarted && stateSaveAccumulator >= 5) { stateSaveAccumulator = 0; scheduleWorldSave(); }
       if (worldStarted) {
@@ -2748,7 +2886,11 @@
         updateFishes(mobDt, now);
       }
       updateRaycast();
-      renderer.render(scene, camera);
+      // Drawing at 30 FPS significantly lowers GPU load on older laptops.
+      if (now - lastRenderTime >= MIN_RENDER_INTERVAL) {
+        lastRenderTime = now;
+        renderer.render(scene, camera);
+      }
     }
 
     window.addEventListener('pagehide', () => { if (worldStarted) writeSavedWorld(); });

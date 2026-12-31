@@ -2506,18 +2506,7 @@
       return {ok:true,message:`Crafted ${recipe.outputLabel}.`};
     }
     function getBlockDrop(type) {
-      // A simple, beginner-friendly survival drop table. Tool-tier requirements
-      // and smelting are intentionally left for a later gameplay update.
-      if (type === BLOCK.GRASS) return { block: BLOCK.DIRT, amount: 1 };
-      if (type === BLOCK.STONE) return { block: BLOCK.COBBLESTONE, amount: 1 };
-      if (type === BLOCK.COAL_ORE) return { item: 'Coal', amount: 1 + Math.floor(Math.random() * 2) };
-      if (type === BLOCK.DIAMOND_ORE) return { item: 'Diamond', amount: 1 };
-      if (type === BLOCK.TALL_GRASS) return Math.random() < 0.28 ? { item: 'Wheat Seeds', amount: 1 } : null;
-      if (type === BLOCK.LEAVES || type === BLOCK.PINE_NEEDLES) {
-        return Math.random() < 0.12 ? { item: type === BLOCK.PINE_NEEDLES ? 'Spruce Sapling' : 'Oak Sapling', amount: 1 } : null;
-      }
-      if (type === BLOCK.GRAVEL && Math.random() < 0.10) return { item: 'Flint', amount: 1 };
-      // Other currently-rendered blocks drop themselves.
+      // Every mined block drops its own block item, matching the block that broke.
       return { block: type, amount: 1 };
     }
 
@@ -2565,17 +2554,17 @@
     // Physical Survival drops: tiny block items fall, settle, and are picked up
     // when the player walks close enough. Creative mode never spawns these.
     const droppedItems = [];
-    const dropGeometry = new THREE.BoxGeometry(0.28, 0.28, 0.28);
+    const dropGeometry = new THREE.BoxGeometry(0.38, 0.38, 0.38);
     function spawnDroppedItem(x, y, z, type, drop) {
       const visualType = drop.block !== undefined ? drop.block : type;
       const material = blockMaterials[visualType] || blockMaterials[type];
       if (!material) return;
       for (let i = 0; i < Math.min(drop.amount || 1, 4); i++) {
         const mesh = new THREE.Mesh(dropGeometry, material);
-        mesh.position.set(x + 0.5 + (Math.random() - 0.5) * 0.22, y + 0.55 + i * 0.08, z + 0.5 + (Math.random() - 0.5) * 0.22);
-        mesh.rotation.set(Math.random() * 0.4, Math.random() * Math.PI, Math.random() * 0.4);
+        mesh.position.set(x + 0.5 + (Math.random() - 0.5) * 0.28, y + 0.62 + i * 0.08, z + 0.5 + (Math.random() - 0.5) * 0.28);
+        mesh.rotation.set(Math.random() * 0.35, Math.random() * Math.PI, Math.random() * 0.35);
         scene.add(mesh);
-        droppedItems.push({ mesh, drop: { ...drop, amount: 1 }, velocityY: 1.4 + Math.random() * 0.7, age: 0, settled: false });
+        droppedItems.push({ mesh, drop: { ...drop, amount: 1 }, velocityY: 1.6 + Math.random() * 0.6, age: 0, settled: false, baseY: 0, phase: Math.random() * Math.PI * 2 });
       }
     }
     function updateDroppedItems(dt) {
@@ -2588,12 +2577,15 @@
           pos.y += item.velocityY * dt;
           const floorY = Math.floor(pos.y - 0.14);
           if (isSolid(Math.floor(pos.x), floorY, Math.floor(pos.z))) {
-            pos.y = floorY + 1.14;
+            pos.y = floorY + 1.22;
+            item.baseY = pos.y;
             item.velocityY = 0;
             item.settled = true;
           }
         } else {
-          item.mesh.rotation.y += dt * 0.7;
+          // Settled block items gently bob and rotate, like classic voxel-game drops.
+          item.mesh.rotation.y += dt * 1.15;
+          pos.y = item.baseY + Math.sin(item.age * 3.2 + item.phase) * 0.045;
         }
         const dx = pos.x - player.pos.x;
         const dy = pos.y - (player.pos.y + 0.55);

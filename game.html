@@ -193,7 +193,7 @@
         <div><span class="text-amber-300 font-bold">ENTER</span> — Place blocks</div>
         <div><span class="text-amber-300 font-bold">1</span> — Attack animals / break blocks</div>
         <div><span class="text-amber-300 font-bold">2 / 5</span> — Cam up/down</div>
-        <div><span class="text-amber-300 font-bold">4 / 8</span> — Camera left/right</div>
+        <div><span class="text-amber-300 font-bold">4 / 6</span> — Camera left/right</div>
         <div><span class="text-amber-300 font-bold">0</span> — Jump (double-tap to fly in Creative)</div>
         
         <div><span class="text-amber-300 font-bold">SPACE / SHIFT</span> — Fly up/down (Creative)</div>
@@ -1039,9 +1039,11 @@
     const canvasEl = document.getElementById('game-canvas');
     const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: false, powerPreference: 'low-power' });
     // Low-end integrated-GPU profile: render at a modest internal resolution.
-    const GAME_PIXEL_RATIO = 0.55;
+    const GAME_PIXEL_RATIO = 0.45; // Extra-low render resolution for older integrated GPUs
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, GAME_PIXEL_RATIO));
     renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.sortObjects = false;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87ceeb); // Crisp sky blue
@@ -1329,6 +1331,63 @@
     const chunkKey = (cx, cz) => `${cx},${cz}`;
     const floorDiv = (n, d) => Math.floor(n / d);
 
+    // A landmark palace is generated only in the spawn chunk, keeping extra geometry bounded.
+    function buildSpawnPalace(cx, cz) {
+      if (cx !== 0 || cz !== 0) return;
+      const ox = 1, oz = 1;
+      const base = Math.max(terrainHeight(8, 8), WATER_LEVEL) + 1;
+      const put = (x, y, z, type) => voxelMap.set(keyOf(x, y, z), type);
+      const inside = (x, z) => x >= ox + 1 && x <= ox + 13 && z >= oz + 1 && z <= oz + 13;
+      // Broad polished-stone foundation and tiled marble-like floor.
+      for (let x = ox; x <= ox + 14; x++) for (let z = oz; z <= oz + 14; z++) {
+        put(x, base, z, ((x + z) % 4 === 0) ? BLOCK.BRICK : BLOCK.COBBLESTONE);
+        if (inside(x, z)) put(x, base + 1, z, ((x + z) % 2 === 0) ? BLOCK.PLANKS : BLOCK.BRICK);
+      }
+      // Main palace walls, with a grand front entrance and tall glass windows.
+      for (let y = base + 2; y <= base + 7; y++) {
+        for (let x = ox + 1; x <= ox + 13; x++) for (const z of [oz + 1, oz + 13]) {
+          const gate = z === oz + 1 && x >= ox + 6 && x <= ox + 8 && y <= base + 5;
+          const window = (x === ox + 3 || x === ox + 11) && y >= base + 4 && y <= base + 6;
+          if (!gate) put(x, y, z, window ? BLOCK.GLASS : ((y === base + 7 || x % 3 === 0) ? BLOCK.BRICK : BLOCK.COBBLESTONE));
+        }
+        for (let z = oz + 2; z <= oz + 12; z++) for (const x of [ox + 1, ox + 13]) {
+          const window = (z === oz + 4 || z === oz + 10) && y >= base + 4 && y <= base + 6;
+          put(x, y, z, window ? BLOCK.GLASS : BLOCK.BRICK);
+        }
+      }
+      // Four ornate corner towers with stepped roofs and gold accents.
+      for (const [tx, tz] of [[ox+1,oz+1],[ox+13,oz+1],[ox+1,oz+13],[ox+13,oz+13]]) {
+        for (let y = base + 2; y <= base + 11; y++) {
+          for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+            if (Math.abs(dx) === 1 || Math.abs(dz) === 1) put(tx+dx, y, tz+dz, (y === base+10 || y === base+11) ? BLOCK.BRICK : BLOCK.COBBLESTONE);
+          }
+        }
+        for (let dx=-1; dx<=1; dx++) for (let dz=-1; dz<=1; dz++) put(tx+dx,base+12,tz+dz,BLOCK.BRICK);
+        put(tx,base+13,tz,BLOCK.GOLD_ORE);
+      }
+      // Grand central hall columns and a raised throne dais.
+      for (const x of [ox+4, ox+10]) for (const z of [oz+4, oz+10]) {
+        for (let y=base+2; y<=base+7; y++) put(x,y,z,BLOCK.BRICK);
+        put(x,base+8,z,BLOCK.GOLD_ORE);
+      }
+      for (let x=ox+5; x<=ox+9; x++) for (let z=oz+5; z<=oz+9; z++) put(x,base+2,z,BLOCK.PLANKS);
+      for (let x=ox+6; x<=ox+8; x++) for (let z=oz+6; z<=oz+8; z++) put(x,base+3,z,BLOCK.BRICK);
+      // Decorative upper gallery and tiered roof/crown.
+      for (let x=ox+2; x<=ox+12; x++) for (let z=oz+2; z<=oz+12; z++) {
+        if (x===ox+2 || x===ox+12 || z===oz+2 || z===oz+12) put(x,base+8,z,BLOCK.BRICK);
+      }
+      for (let y=base+8; y<=base+10; y++) {
+        const r= y===base+8 ? 5 : y===base+9 ? 4 : 2;
+        for (let x=ox+7-r; x<=ox+7+r; x++) for (let z=oz+7-r; z<=oz+7+r; z++) {
+          if (Math.max(Math.abs(x-(ox+7)),Math.abs(z-(oz+7)))===r) put(x,y,z,BLOCK.BRICK);
+        }
+      }
+      put(ox+7,base+11,oz+7,BLOCK.GOLD_ORE);
+      // Front staircase and a short ceremonial approach.
+      for (let step=0; step<4; step++) for (let x=ox+6; x<=ox+8; x++) put(x,base+1+step,oz-step,BLOCK.COBBLESTONE);
+      for (let z=oz-5; z<oz; z++) for (let x=ox+6; x<=ox+8; x++) put(x,base,z,BLOCK.GRAVEL);
+    }
+
     // Small deterministic villages: compact cottages, paths, lamps and crop plots.
     function buildVillage(cx, cz) {
       if (hash2(cx, cz, 901) < 0.91) return;
@@ -1424,6 +1483,7 @@
         }
       }
 
+      buildSpawnPalace(cx, cz);
       buildVillage(cx, cz);
 
       // Reapply player edits after deterministic terrain/structures are generated.
@@ -2249,7 +2309,7 @@
       }
 
       if (!isLocked) return;
-      const controlledKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Digit2', 'Digit4', 'Digit5', 'Digit8', 'Space', 'ShiftLeft', 'ShiftRight'];
+      const controlledKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Digit2', 'Digit4', 'Digit5', 'Digit6', 'Space', 'ShiftLeft', 'ShiftRight'];
       if (controlledKeys.includes(e.code)) e.preventDefault();
 
       if (inventoryOpen) {
@@ -2267,7 +2327,7 @@
         return;
       }
 
-      if (e.repeat && ['Digit1', 'Digit7', 'Digit8', 'Enter', 'Digit3'].includes(e.code)) return;
+      if (e.repeat && ['Digit1', 'Digit7', 'Digit6', 'Enter', 'Digit3'].includes(e.code)) return;
 
       if (e.code === 'Digit1') {
         if (!attackAimedMob()) breakTargetBlock();
@@ -2723,7 +2783,7 @@
     function updatePhysics(dt) {
       const cameraTurnSpeed = 1.8;
       if (keys.has('Digit4')) player.yaw += cameraTurnSpeed * dt;
-      if (keys.has('Digit8')) player.yaw -= cameraTurnSpeed * dt;
+      if (keys.has('Digit6')) player.yaw -= cameraTurnSpeed * dt;
       if (keys.has('Digit2')) player.pitch += cameraTurnSpeed * dt;
       if (keys.has('Digit5')) player.pitch -= cameraTurnSpeed * dt;
       player.pitch = THREE.MathUtils.clamp(player.pitch, -Math.PI / 2 + 0.05, Math.PI / 2 - 0.05);
@@ -2853,7 +2913,7 @@
     let mobUpdateAccumulator = 0;
     let stateSaveAccumulator = 0;
     let lastRenderTime = 0;
-    const MIN_RENDER_INTERVAL = 1000 / 30;
+    const MIN_RENDER_INTERVAL = 1000 / 30; // Keep 30 FPS cap; simulation/input continue at browser rate
     function animate(now) {
       requestAnimationFrame(animate);
       const dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -2879,7 +2939,7 @@
       }
       updateRaycast();
       // Drawing at 30 FPS significantly lowers GPU load on older laptops.
-      if (now - lastRenderTime >= MIN_RENDER_INTERVAL) {
+      if (!document.hidden && now - lastRenderTime >= MIN_RENDER_INTERVAL) {
         lastRenderTime = now;
         renderer.render(scene, camera);
       }
